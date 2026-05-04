@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#1a1a2e" media="(prefers-color-scheme: dark)" />
   <meta name="theme-color" content="#f7f4ef" media="(prefers-color-scheme: light)" />
   <title>PozApp</title>
-  <link rel="manifest" href="manifest.json" />
+  <link rel="manifest" href="manifest.json?v=2" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/app.css?v=5" />
+  <link rel="stylesheet" href="css/app.css?v=15" />
   <script>
     // Aplica el tema antes de pintar para evitar parpadeo
     (function() {
@@ -22,7 +22,7 @@
 
 <!-- SPLASH SCREEN -->
 <div id="splash">
-  <img src="img/icon-192.png" class="splash-logo" alt="PozApp" onerror="this.style.display='none'" />
+  <img src="img/icon-192.png?v=2" class="splash-logo" alt="PozApp" onerror="this.style.display='none'" />
   <span class="splash-title">PozApp</span>
   <div class="splash-bar-track"><div class="splash-bar-fill"></div></div>
   <div class="splash-dots">
@@ -40,7 +40,7 @@
     <svg id="themeIconMoon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
   </button>
   <div class="home-topbar">
-    <img src="img/icon-192.png" alt="PozApp" class="home-logo" onclick="pozoTap()" onerror="this.style.display='none'" />
+    <img src="img/icon-192.png?v=2" alt="PozApp" class="home-logo" onclick="pozoTap()" onerror="this.style.display='none'" />
   </div>
   <div class="home-buttons">
     <button class="home-btn menu-btn" onclick="goTo('menu')">
@@ -51,13 +51,21 @@
       <img src="img/icon-compra.png" class="feature-icon" alt="" onerror="this.style.display='none'" />
       <span class="btn-text"><span class="btn-label">Lista de la compra</span><span class="btn-badge" id="homePendientes"></span></span>
     </button>
-    <button class="home-btn pelis-btn" onclick="goTo('pelis')">
-      <img src="img/icon-pelis.png" class="feature-icon" alt="" onerror="this.style.display='none'" />
-      <span class="btn-text"><span class="btn-label">Pelis y series</span><span class="btn-badge" id="homePelis"></span></span>
+    <button class="home-btn timer-btn" onclick="goTo('timers')">
+      <img src="img/icon-timers.png" class="feature-icon" alt="" onerror="this.outerHTML='<span class=\'feature-icon timer-icon-placeholder\'>&#9201;</span>'" />
+      <span class="btn-text"><span class="btn-label">Temporizadores</span><span class="btn-badge" id="homeTimers"></span></span>
     </button>
     <button class="home-btn tareas-btn" onclick="goTo('tareas')">
       <img src="img/icon-tareas.png" class="feature-icon" alt="" onerror="this.style.display='none'" />
       <span class="btn-text"><span class="btn-label">Tareas</span><span class="btn-badge" id="homeTareas"></span></span>
+    </button>
+    <button class="home-btn checklist-btn" onclick="goTo('checklist')">
+      <img src="img/icon-checklist.png" class="feature-icon" alt="" onerror="this.outerHTML='<span class=\'feature-icon checklist-icon-ph\'>&#9989;</span>'" />
+      <span class="btn-text"><span class="btn-label">Checklist</span><span class="btn-badge" id="homeChecklist"></span></span>
+    </button>
+    <button class="home-btn pelis-btn" onclick="goTo('pelis')">
+      <img src="img/icon-pelis.png" class="feature-icon" alt="" onerror="this.style.display='none'" />
+      <span class="btn-text"><span class="btn-label">Pelis y series</span><span class="btn-badge" id="homePelis"></span></span>
     </button>
     <button class="home-btn datos-btn" onclick="abrirDatos()">
       <img src="img/icon-datos.png" class="feature-icon" alt="" onerror="this.style.display='none'" />
@@ -269,6 +277,180 @@
   </div>
 </div>
 
+<!-- TEMPORIZADORES -->
+<div id="timers" class="view">
+  <div class="inner-header">
+    <button class="back-btn" onclick="backDesdeTimers()">←</button>
+    <img src="img/icon-timers.png" class="header-icon" alt="" onerror="this.outerHTML='<span class=\'timer-icon-header\'>&#9201;</span>'" />
+    <span class="inner-title">Temporizadores</span>
+    <span class="inner-badge timer-badge-header" id="badgeTimerActivo" style="background:rgba(217,70,239,.12);color:#d946ef;display:none"></span>
+  </div>
+  <div class="scroll-content">
+    <!-- Selector de presets -->
+    <div id="timerPresets" class="timer-presets">
+      <button class="timer-preset-btn" onclick="iniciarTimer('simple',60)">1 min</button>
+      <button class="timer-preset-btn" onclick="iniciarTimer('simple',300)">5 min</button>
+      <button class="timer-preset-btn" onclick="iniciarTimer('simple',600)">10 min</button>
+      <button class="timer-preset-btn" onclick="iniciarTimer('simple',1200)">20 min</button>
+      <button class="timer-preset-btn timer-preset-tabata" onclick="iniciarTimer('tabata')">Tabata</button>
+      <button class="timer-preset-btn timer-preset-rehab" onclick="iniciarTimer('rehab')">Rehabilitación</button>
+      <button class="timer-preset-btn timer-preset-pomodoro" onclick="abrirPomodoroConfig()">Pomodoro</button>
+      <button class="timer-preset-btn timer-preset-comida" onclick="iniciarTimer('comida')">Comida</button>
+      <div class="timer-custom-row">
+        <input class="compra-field timer-custom-input" id="timerCustomMin" type="number" min="1" max="999" placeholder="Minutos" inputmode="numeric" />
+        <button class="timer-preset-btn timer-preset-custom" onclick="iniciarTimerCustom()">Custom</button>
+      </div>
+    </div>
+    <!-- Submenú de configuración Pomodoro -->
+    <div id="pomodoroConfig" class="pomo-config" style="display:none">
+      <div class="pomo-config-title">Pomodoro</div>
+      <label class="pomo-config-field">
+        <span>Tiempo activo (minutos)</span>
+        <input class="compra-field" id="pomoWork" type="number" min="1" max="999" placeholder="25" inputmode="numeric" />
+      </label>
+      <label class="pomo-config-field">
+        <span>Tiempo descanso (minutos)</span>
+        <input class="compra-field" id="pomoRest" type="number" min="1" max="999" placeholder="5" inputmode="numeric" />
+      </label>
+      <div class="pomo-config-actions">
+        <button class="timer-ctrl-btn timer-ctrl-restart" onclick="cerrarPomodoroConfig()">Cancelar</button>
+        <button class="timer-ctrl-btn timer-ctrl-pomo-start" onclick="iniciarPomodoro()">Empezar</button>
+      </div>
+    </div>
+    <!-- Display del timer activo -->
+    <div id="timerDisplay" class="timer-display" style="display:none">
+      <div class="timer-label" id="timerLabel"></div>
+      <div class="timer-phase" id="timerPhase"></div>
+      <div class="timer-time-wrap">
+        <svg class="timer-ring" viewBox="0 0 260 260" aria-hidden="true">
+          <circle class="timer-ring-bg" cx="130" cy="130" r="120"></circle>
+          <circle class="timer-ring-fg" id="timerRingFg" cx="130" cy="130" r="120"></circle>
+        </svg>
+        <div class="timer-pomo-icon">🍅</div>
+        <div class="timer-time" id="timerTime">00:00</div>
+      </div>
+      <div class="timer-round" id="timerRound"></div>
+      <div class="timer-progress-track"><div class="timer-progress-fill" id="timerProgress"></div></div>
+      <div class="timer-controls" id="timerControls">
+        <button class="timer-ctrl-btn timer-ctrl-pause" id="timerPauseBtn" onclick="pausarTimer()">Pausa</button>
+        <button class="timer-ctrl-btn timer-ctrl-restart" onclick="reiniciarTimer()">Reiniciar</button>
+        <button class="timer-ctrl-btn timer-ctrl-stop" onclick="detenerTimer()">Detener</button>
+      </div>
+      <div class="timer-alarm-ring" id="timerAlarmRing" style="display:none">
+        <div class="timer-alarm-text">Tiempo finalizado</div>
+        <button class="timer-ctrl-btn timer-ctrl-stop timer-alarm-stop-btn" onclick="pararAlarma()">Parar alarma</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CHECKLIST -->
+<div id="checklist" class="view">
+  <div class="inner-header">
+    <button class="back-btn" onclick="goTo('home')">←</button>
+    <span class="header-icon-emoji">&#9989;</span>
+    <span class="inner-title">Checklist</span>
+    <span class="inner-badge" id="badgeChecklist" style="background:rgba(59,130,246,.12);color:#3b82f6"></span>
+  </div>
+  <div class="scroll-content">
+    <div class="super-buttons">
+      <button class="home-btn super-btn cat-camping-btn" onclick="goTo('checklistCamping')">
+        <span class="feature-icon cat-icon-ph">&#127957;</span>
+        <span class="btn-text"><span class="btn-label">Camping</span><span class="btn-badge" id="badgeCamping"></span></span>
+      </button>
+      <button class="home-btn super-btn cat-finsemana-btn" onclick="goTo('checklistFinSemana')">
+        <span class="feature-icon cat-icon-ph">&#127968;</span>
+        <span class="btn-text"><span class="btn-label">Fin de semana</span><span class="btn-badge" id="badgeFinSemana"></span></span>
+      </button>
+      <button class="home-btn super-btn cat-vacaciones-btn" onclick="goTo('checklistVacaciones')">
+        <span class="feature-icon cat-icon-ph">&#9992;</span>
+        <span class="btn-text"><span class="btn-label">Vacaciones</span><span class="btn-badge" id="badgeVacaciones"></span></span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- CHECKLIST: CAMPING -->
+<div id="checklistCamping" class="view">
+  <div class="inner-header">
+    <button class="back-btn" onclick="goTo('checklist')">←</button>
+    <span class="header-icon-emoji">&#127957;</span>
+    <span class="inner-title">Camping</span>
+    <span class="inner-badge" id="badgePendientesCamping" style="background:rgba(22,163,74,.12);color:#16a34a"></span>
+  </div>
+  <div class="scroll-content">
+    <div class="compra-add">
+      <input class="compra-field" id="nuevoCheckItem_camping" type="text" placeholder="Añadir elemento..." />
+      <button class="add-btn" style="background:#16a34a" onclick="anyadirCheckItem('camping')">Añadir</button>
+    </div>
+    <div class="compra-add">
+      <button class="add-btn add-btn-full" style="background:#6b7280" onclick="maletaTerminada('camping')">&#129523; Maleta terminada</button>
+    </div>
+    <div class="compra-section">
+      <div class="section-label">Pendiente</div>
+      <div class="item-list" id="listaPendiente_check_camping"><div class="empty-msg">La lista está vacía</div></div>
+    </div>
+    <div class="compra-section">
+      <div class="section-label">Hecho · mantén pulsado para borrar definitivamente</div>
+      <div class="item-list" id="listaHecho_check_camping"><div class="empty-msg">Nada hecho aún</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- CHECKLIST: FIN DE SEMANA -->
+<div id="checklistFinSemana" class="view">
+  <div class="inner-header">
+    <button class="back-btn" onclick="goTo('checklist')">←</button>
+    <span class="header-icon-emoji">&#127968;</span>
+    <span class="inner-title">Fin de semana</span>
+    <span class="inner-badge" id="badgePendientesFinSemana" style="background:rgba(249,115,22,.12);color:#f97316"></span>
+  </div>
+  <div class="scroll-content">
+    <div class="compra-add">
+      <input class="compra-field" id="nuevoCheckItem_finSemana" type="text" placeholder="Añadir elemento..." />
+      <button class="add-btn" style="background:#f97316" onclick="anyadirCheckItem('finSemana')">Añadir</button>
+    </div>
+    <div class="compra-add">
+      <button class="add-btn add-btn-full" style="background:#6b7280" onclick="maletaTerminada('finSemana')">&#129523; Maleta terminada</button>
+    </div>
+    <div class="compra-section">
+      <div class="section-label">Pendiente</div>
+      <div class="item-list" id="listaPendiente_check_finSemana"><div class="empty-msg">La lista está vacía</div></div>
+    </div>
+    <div class="compra-section">
+      <div class="section-label">Hecho · mantén pulsado para borrar definitivamente</div>
+      <div class="item-list" id="listaHecho_check_finSemana"><div class="empty-msg">Nada hecho aún</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- CHECKLIST: VACACIONES -->
+<div id="checklistVacaciones" class="view">
+  <div class="inner-header">
+    <button class="back-btn" onclick="goTo('checklist')">←</button>
+    <span class="header-icon-emoji">&#9992;</span>
+    <span class="inner-title">Vacaciones</span>
+    <span class="inner-badge" id="badgePendientesVacaciones" style="background:rgba(139,92,246,.12);color:#8b5cf6"></span>
+  </div>
+  <div class="scroll-content">
+    <div class="compra-add">
+      <input class="compra-field" id="nuevoCheckItem_vacaciones" type="text" placeholder="Añadir elemento..." />
+      <button class="add-btn" style="background:#8b5cf6" onclick="anyadirCheckItem('vacaciones')">Añadir</button>
+    </div>
+    <div class="compra-add">
+      <button class="add-btn add-btn-full" style="background:#6b7280" onclick="maletaTerminada('vacaciones')">&#129523; Maleta terminada</button>
+    </div>
+    <div class="compra-section">
+      <div class="section-label">Pendiente</div>
+      <div class="item-list" id="listaPendiente_check_vacaciones"><div class="empty-msg">La lista está vacía</div></div>
+    </div>
+    <div class="compra-section">
+      <div class="section-label">Hecho · mantén pulsado para borrar definitivamente</div>
+      <div class="item-list" id="listaHecho_check_vacaciones"><div class="empty-msg">Nada hecho aún</div></div>
+    </div>
+  </div>
+</div>
+
 <!-- PIN OVERLAY -->
 <div class="pin-overlay" id="pinOverlay" style="display:none">
   <div class="pin-card">
@@ -299,6 +481,6 @@
 <div class="toast" id="toast"></div>
 <input type="file" id="fotoInput" accept="image/*" style="display:none" />
 
-<script src="js/app.js?v=5"></script>
+<script src="js/app.js?v=26"></script>
 </body>
 </html>

@@ -118,13 +118,18 @@ let menuActual = {};
 let compra = { items: [] };
 let nextItemId = 1;
 const SUPERS = ['alimerka', 'mercadona', 'lidl'];
+
+let checklist = { items: [] };
+let nextCheckId = 1;
+const CHECKLIST_CATS = ['camping', 'finSemana', 'vacaciones'];
+const CHECKLIST_LABELS = { camping: 'Camping', finSemana: 'Fin de semana', vacaciones: 'Vacaciones' };
 let pelis = { items: [] };
 let tareas = { pendiente: [], eliminados: [] };
 
 // ── NAVEGACIÓN ──
 let vistaActual = 'home';
 
-const BTN_VIEW_MAP = { menu: '.menu-btn', compra: '.compra-btn', pelis: '.pelis-btn', tareas: '.tareas-btn', datos: '.datos-btn' };
+const BTN_VIEW_MAP = { menu: '.menu-btn', compra: '.compra-btn', pelis: '.pelis-btn', tareas: '.tareas-btn', datos: '.datos-btn', timers: '.timer-btn', checklist: '.checklist-btn' };
 
 function goTo(view) {
   if (vistaActual === 'datos' && view !== 'datos') {
@@ -250,7 +255,7 @@ pozoAudio.preload = 'auto';
 
 function pozoTap() {
   try { pozoAudio.currentTime = 0; pozoAudio.play(); } catch (e) {}
-  toast('PozApp v1.3');
+  toast('PozApp v1.4');
 }
 
 function toast(msg) {
@@ -292,7 +297,7 @@ function confetti(e) {
 }
 
 
-function bigConfetti() {
+function bigConfetti(msg) {
   const colors = ['#c84b31','#2d6a4f','#6c63ff','#e6a817','#0d9488','#ff6b6b','#ffd93d'];
   const w = window.innerWidth, h = window.innerHeight;
   const origins = [
@@ -325,7 +330,7 @@ function bigConfetti() {
   });
   const overlay = document.createElement('div');
   overlay.className = 'compra-done-overlay';
-  overlay.innerHTML = '<span>¡Compra completada!</span>';
+  overlay.innerHTML = `<span>${msg || '¡Compra completada!'}</span>`;
   document.body.appendChild(overlay);
   overlay.addEventListener('animationend', () => overlay.remove());
 }
@@ -360,8 +365,14 @@ function resizeFoto(file, maxSize = 96) {
 function cambiarFoto(fi) {
   const input = document.getElementById('fotoInput');
   input.onchange = async () => {
-    if (!input.files[0]) return;
-    datosPlaintext.fichas[fi].foto = await resizeFoto(input.files[0], 96);
+    const file = input.files[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      toast('Foto demasiado grande (máx 10 MB)');
+      input.value = '';
+      return;
+    }
+    datosPlaintext.fichas[fi].foto = await resizeFoto(file, 96);
     renderDatos();
     await guardarDatosApi();
     input.value = '';
@@ -538,6 +549,13 @@ function actualizarHomeBadges() {
   if (el) {
     const nd = datosPlaintext?.fichas?.length || 0;
     el.textContent = nd > 0 ? `${nd} ficha${nd > 1 ? 's' : ''}` : '🔒';
+  }
+  const ht = document.getElementById('homeTimers');
+  if (ht) ht.textContent = _timerActivo ? 'En curso' : '';
+  const hc = document.getElementById('homeChecklist');
+  if (hc) {
+    const nc = (checklist.items || []).filter(it => !it.hecho).length;
+    hc.textContent = nc > 0 ? `${nc} pendiente${nc > 1 ? 's' : ''}` : '';
   }
 }
 
@@ -745,8 +763,11 @@ async function recuperarItem(id) {
 async function borrarDefinitivo(id) {
   const idx = (compra.items || []).findIndex(x => x.id === id);
   if (idx < 0) return;
-  const it = compra.items.splice(idx, 1)[0];
+  const it = compra.items[idx];
 
+  if (!confirm(`¿Borrar "${it.name}" definitivamente?`)) return;
+
+  compra.items.splice(idx, 1);
   renderCompra();
   actualizarHomeBadges();
   await guardarCompraApi();
@@ -989,7 +1010,7 @@ async function derivarClave(pin, salt) {
   const enc = new TextEncoder();
   const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
-    { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+    { name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' },
     keyMaterial,
     { name: 'AES-GCM', length: 256 },
     false,
@@ -1244,6 +1265,560 @@ async function guardarDatosApi() {
   await apiFetch(`${API}?action=datos`, { method: 'POST', body: JSON.stringify(envelope) });
 }
 
+// ── TEMPORIZADORES ──
+let _timerActivo = false;
+let _timerInterval = null;
+let _timerPausado = false;
+let _timerConfig = null;   // { type, totalSecs, endTime, remaining, rounds, currentRound, phase, workSecs, restSecs }
+// ── Sonidos intercambiables ──
+// Para cambiar sonidos, sustituir los mp3 en audio/
+//   audio/beep.mp3       → fin de timer simple
+//   audio/alarm.mp3      → fin de todas las rondas (tabata/rehab) y fin de timer simple
+//   audio/countdown.mp3  → se reproduce UNA vez al inicio de la cuenta atrás (5s)
+//   audio/work-end.mp3   → fin de ejercicio (pasa a descanso)
+//   audio/rest-end.mp3   → fin de descanso (pasa a ejercicio)
+const _sndBeep      = new Audio('audio/beep.mp3');
+const _sndAlarm     = new Audio('audio/alarm.mp3');
+const _sndCountdown = new Audio('audio/countdown.mp3');
+const _sndWorkEnd   = new Audio('audio/work-end.mp3');
+const _sndRestEnd   = new Audio('audio/rest-end.mp3');
+[_sndBeep, _sndAlarm, _sndCountdown, _sndWorkEnd, _sndRestEnd].forEach(a => { a.preload = 'auto'; });
+
+function _playAudio(audio) {
+  try { audio.currentTime = 0; audio.play().catch(() => {}); } catch(e) {}
+}
+
+function _playAlarm()     { _sndAlarm.volume = 1; }
+function _stopAlarm()     { _sndAlarm.volume = 0.001; }
+function _playBeep()      { _playAudio(_sndBeep); }
+function _playCountdown() { _playAudio(_sndCountdown); }
+function _playWorkEnd()   { _playAudio(_sndWorkEnd); }
+function _playRestEnd()   { _playAudio(_sndRestEnd); }
+
+// ── Keep-alive + alarma: un solo <audio> element ──
+// alarm.mp3 se reproduce en bucle a volumen casi inaudible desde que arranca el timer.
+// Esto hace dos cosas a la vez:
+//   1) Mantiene el proceso vivo con pantalla bloqueada (media session activa)
+//   2) Cuando el timer acaba, solo subimos volumen a 1. Sin .play() nuevo.
+// El navegador móvil bloquea play() nuevos con pantalla apagada,
+// pero NO bloquea cambios de volumen en audio que ya está reproduciéndose.
+
+function _startKeepAlive() {
+  try {
+    _sndAlarm.loop = true;
+    _sndAlarm.volume = 0.001;
+    _sndAlarm.currentTime = 0;
+    _sndAlarm.play().catch(() => {});
+  } catch(e) {}
+}
+
+function _stopKeepAlive() {
+  try { _sndAlarm.pause(); _sndAlarm.volume = 0; _sndAlarm.currentTime = 0; } catch(e) {}
+}
+
+function _fmtTime(secs) {
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}
+
+function _fmtTimeHMS(secs) {
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  const s = secs % 60;
+  return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}
+
+const COUNTDOWN_SECS = 5;
+
+function iniciarTimer(type, totalSecs) {
+  // Precargar audios con la interacción del usuario (no alarm, se gestiona aparte)
+  try { [_sndBeep, _sndCountdown, _sndWorkEnd, _sndRestEnd].forEach(a => a.load()); } catch(e) {}
+
+  if (type === 'tabata') {
+    _timerConfig = { type: 'interval', label: 'Tabata', rounds: 10, currentRound: 1, phase: 'countdown', workSecs: 20, restSecs: 10, totalSecs: COUNTDOWN_SECS, remaining: COUNTDOWN_SECS, endTime: Date.now() + COUNTDOWN_SECS * 1000 };
+  } else if (type === 'rehab') {
+    _timerConfig = { type: 'interval', label: 'Rehabilitación', rounds: 10, currentRound: 1, phase: 'countdown', workSecs: 30, restSecs: 30, totalSecs: COUNTDOWN_SECS, remaining: COUNTDOWN_SECS, endTime: Date.now() + COUNTDOWN_SECS * 1000 };
+  } else if (type === 'comida') {
+    _timerConfig = { type: 'stopwatch', label: 'Comida', elapsed: 0, startTime: Date.now(), beepFired: false };
+  } else {
+    _timerConfig = { type: 'simple', label: totalSecs >= 60 ? (totalSecs / 60) + ' min' : totalSecs + 's', totalSecs, remaining: totalSecs, endTime: Date.now() + totalSecs * 1000 };
+  }
+  _timerActivo = true;
+  _timerPausado = false;
+  _startKeepAlive();
+  _mostrarTimerUI();
+  if (_timerConfig.phase === 'countdown') _playCountdown();
+  _startTick();
+  actualizarHomeBadges();
+}
+
+function abrirPomodoroConfig() {
+  document.getElementById('timerPresets').style.display = 'none';
+  document.getElementById('pomodoroConfig').style.display = '';
+  document.getElementById('pomoWork').focus();
+}
+
+function cerrarPomodoroConfig() {
+  document.getElementById('pomodoroConfig').style.display = 'none';
+  document.getElementById('timerPresets').style.display = '';
+}
+
+function iniciarPomodoro() {
+  const wInput = document.getElementById('pomoWork');
+  const rInput = document.getElementById('pomoRest');
+  const w = parseInt(wInput.value);
+  const r = parseInt(rInput.value);
+  if (!w || w < 1 || !r || r < 1) { toast('Introduce tiempos válidos'); return; }
+  try { [_sndBeep, _sndCountdown, _sndWorkEnd, _sndRestEnd].forEach(a => a.load()); } catch(e) {}
+  _timerConfig = { type: 'interval', isPomo: true, label: 'Pomodoro ' + w + '/' + r, rounds: Infinity, currentRound: 1, phase: 'countdown', workSecs: w * 60, restSecs: r * 60, totalSecs: COUNTDOWN_SECS, remaining: COUNTDOWN_SECS, endTime: Date.now() + COUNTDOWN_SECS * 1000 };
+  _timerActivo = true;
+  _timerPausado = false;
+  _startKeepAlive();
+  document.getElementById('pomodoroConfig').style.display = 'none';
+  _mostrarTimerUI();
+  _playCountdown();
+  _startTick();
+  actualizarHomeBadges();
+  wInput.value = '';
+  rInput.value = '';
+}
+
+function iniciarTimerCustom() {
+  const input = document.getElementById('timerCustomMin');
+  const mins = parseInt(input.value);
+  if (!mins || mins < 1) { toast('Introduce minutos válidos'); return; }
+  iniciarTimer('simple', mins * 60);
+  input.value = '';
+}
+
+function _mostrarTimerUI() {
+  document.getElementById('timerPresets').style.display = 'none';
+  document.getElementById('timerDisplay').style.display = '';
+  _renderTimer();
+}
+
+function _ocultarTimerUI() {
+  document.getElementById('timerPresets').style.display = '';
+  const display = document.getElementById('timerDisplay');
+  display.style.display = 'none';
+  display.classList.remove('pomo-mode', 'pomo-work', 'pomo-rest', 'pomo-countdown', 'comida-mode', 'comida-sobremesa');
+  const badge = document.getElementById('badgeTimerActivo');
+  if (badge) badge.style.display = 'none';
+}
+
+function _renderTimer() {
+  const c = _timerConfig;
+  if (!c) return;
+  document.getElementById('timerLabel').textContent = c.label;
+
+  const pauseBtn = document.getElementById('timerPauseBtn');
+  pauseBtn.textContent = _timerPausado ? 'Reanudar' : 'Pausa';
+  pauseBtn.style.display = c.type === 'stopwatch' ? 'none' : '';
+
+  const badge = document.getElementById('badgeTimerActivo');
+
+  if (c.type === 'stopwatch') {
+    document.getElementById('timerTime').textContent = _fmtTimeHMS(c.elapsed);
+    const past30 = c.elapsed >= 1800;
+    document.getElementById('timerPhase').textContent = past30 ? 'Sobremesa' : 'Comiendo';
+    document.getElementById('timerPhase').className = 'timer-phase ' + (past30 ? 'timer-phase-rest' : 'timer-phase-work');
+    document.getElementById('timerRound').textContent = '';
+    const pct = Math.min(100, (c.elapsed / 1800) * 100);
+    document.getElementById('timerProgress').style.width = pct + '%';
+    const display = document.getElementById('timerDisplay');
+    display.classList.add('comida-mode');
+    display.classList.toggle('comida-sobremesa', past30);
+    const ring = document.getElementById('timerRingFg');
+    if (ring) {
+      const C = 2 * Math.PI * 120;
+      ring.style.strokeDasharray = C;
+      ring.style.strokeDashoffset = C * (1 - pct / 100);
+    }
+    if (badge) { badge.style.display = ''; badge.textContent = _fmtTimeHMS(c.elapsed); }
+    return;
+  }
+
+  document.getElementById('timerTime').textContent = _fmtTime(Math.max(0, c.remaining));
+
+  if (c.type === 'interval') {
+    const phaseNames = c.isPomo
+      ? { countdown: 'Preparado...', work: 'Tiempo de trabajo', rest: 'Tiempo de descanso' }
+      : { countdown: 'Preparado...', work: 'Ejercicio', rest: 'Descanso' };
+    const phaseClasses = { countdown: 'timer-phase-countdown', work: 'timer-phase-work', rest: 'timer-phase-rest' };
+    document.getElementById('timerPhase').textContent = phaseNames[c.phase];
+    document.getElementById('timerPhase').className = 'timer-phase ' + phaseClasses[c.phase];
+    const roundsTxt = isFinite(c.rounds) ? (' / ' + c.rounds) : '';
+    document.getElementById('timerRound').textContent = c.phase === 'countdown' ? '' : 'Ronda ' + c.currentRound + roundsTxt;
+    const phaseSecs = c.phase === 'countdown' ? COUNTDOWN_SECS : (c.phase === 'work' ? c.workSecs : c.restSecs);
+    const pct = ((phaseSecs - c.remaining) / phaseSecs) * 100;
+    document.getElementById('timerProgress').style.width = pct + '%';
+    // Pomodoro: actualizar anillo circular
+    const display = document.getElementById('timerDisplay');
+    if (c.isPomo) {
+      display.classList.add('pomo-mode');
+      display.classList.toggle('pomo-work', c.phase === 'work');
+      display.classList.toggle('pomo-rest', c.phase === 'rest');
+      display.classList.toggle('pomo-countdown', c.phase === 'countdown');
+      const ring = document.getElementById('timerRingFg');
+      if (ring) {
+        const C = 2 * Math.PI * 120; // r=120
+        ring.style.strokeDasharray = C;
+        ring.style.strokeDashoffset = C * (1 - pct / 100);
+      }
+    } else {
+      display.classList.remove('pomo-mode', 'pomo-work', 'pomo-rest', 'pomo-countdown', 'comida-mode', 'comida-sobremesa');
+    }
+    if (badge) { badge.style.display = ''; badge.textContent = c.phase === 'countdown' ? 'Preparando...' : c.label + ' R' + c.currentRound; }
+  } else {
+    document.getElementById('timerPhase').textContent = '';
+    document.getElementById('timerPhase').className = 'timer-phase';
+    document.getElementById('timerRound').textContent = '';
+    const pct = ((c.totalSecs - c.remaining) / c.totalSecs) * 100;
+    document.getElementById('timerProgress').style.width = pct + '%';
+    if (badge) { badge.style.display = ''; badge.textContent = _fmtTime(Math.max(0, c.remaining)); }
+  }
+}
+
+function _startTick() {
+  clearInterval(_timerInterval);
+  _timerInterval = setInterval(_tick, 250);
+}
+
+function _tick() {
+  if (!_timerActivo || _timerPausado || !_timerConfig) return;
+  const c = _timerConfig;
+
+  if (c.type === 'stopwatch') {
+    c.elapsed = Math.floor((Date.now() - c.startTime) / 1000);
+    if (!c.beepFired && c.elapsed >= 1800) {
+      c.beepFired = true;
+      _sndAlarm.volume = 1;
+      setTimeout(() => { try { _sndAlarm.volume = 0.001; } catch(e) {} }, 4000);
+    }
+    _renderTimer();
+    return;
+  }
+
+  c.remaining = Math.max(0, Math.ceil((c.endTime - Date.now()) / 1000));
+
+  if (c.remaining <= 0) {
+    if (c.type === 'interval') {
+      if (c.phase === 'countdown') {
+        // Cuenta atrás terminada → empezar ronda 1 de ejercicio
+        _playRestEnd();
+        c.phase = 'work';
+        c.remaining = c.workSecs;
+        c.totalSecs = c.workSecs;
+        c.endTime = Date.now() + c.workSecs * 1000;
+      } else if (c.phase === 'work') {
+        // Fin de ejercicio → descanso
+        _playWorkEnd();
+        c.phase = 'rest';
+        c.remaining = c.restSecs;
+        c.totalSecs = c.restSecs;
+        c.endTime = Date.now() + c.restSecs * 1000;
+      } else {
+        // Fin de descanso
+        if (c.currentRound >= c.rounds) {
+          _playAlarm();
+          _timerFinish();
+          return;
+        }
+        _playRestEnd();
+        c.currentRound++;
+        c.phase = 'work';
+        c.remaining = c.workSecs;
+        c.totalSecs = c.workSecs;
+        c.endTime = Date.now() + c.workSecs * 1000;
+      }
+    } else {
+      // Timer simple terminado
+      _playAlarm();
+      _timerFinish();
+      return;
+    }
+  }
+  _renderTimer();
+}
+
+function _timerFinish() {
+  clearInterval(_timerInterval);
+  _timerActivo = false;
+  _timerPausado = false;
+  // Mostrar pantalla de alarma con botón para parar
+  document.getElementById('timerTime').textContent = '00:00';
+  document.getElementById('timerProgress').style.width = '100%';
+  document.getElementById('timerControls').style.display = 'none';
+  document.getElementById('timerAlarmRing').style.display = '';
+  actualizarHomeBadges();
+}
+
+function pararAlarma() {
+  _stopAlarm();
+  _stopKeepAlive();
+  document.getElementById('timerControls').style.display = '';
+  document.getElementById('timerAlarmRing').style.display = 'none';
+  _timerConfig = null;
+  _ocultarTimerUI();
+  toast('Alarma detenida');
+}
+
+function pausarTimer() {
+  if (!_timerActivo) return;
+  if (_timerPausado) {
+    // Reanudar: recalcular endTime
+    _timerConfig.endTime = Date.now() + _timerConfig.remaining * 1000;
+    _timerPausado = false;
+    _startTick();
+  } else {
+    // Pausar: guardar remaining actual
+    _timerConfig.remaining = Math.max(0, Math.ceil((_timerConfig.endTime - Date.now()) / 1000));
+    _timerPausado = true;
+    clearInterval(_timerInterval);
+  }
+  _renderTimer();
+}
+
+function reiniciarTimer() {
+  if (!_timerConfig) return;
+  const c = _timerConfig;
+  if (c.type === 'stopwatch') {
+    c.elapsed = 0;
+    c.startTime = Date.now();
+    c.beepFired = false;
+    _timerActivo = true;
+    _timerPausado = false;
+    _startTick();
+    _renderTimer();
+    return;
+  }
+  if (c.type === 'interval') {
+    c.currentRound = 1;
+    c.phase = 'countdown';
+    c.remaining = COUNTDOWN_SECS;
+    c.totalSecs = COUNTDOWN_SECS;
+  } else {
+    c.remaining = c.totalSecs;
+  }
+  c.endTime = Date.now() + c.remaining * 1000;
+  _timerPausado = false;
+  if (c.phase === 'countdown') _playCountdown();
+  _startTick();
+  _renderTimer();
+}
+
+function detenerTimer() {
+  clearInterval(_timerInterval);
+  _timerActivo = false;
+  _timerPausado = false;
+  _timerConfig = null;
+  _stopKeepAlive();
+  _ocultarTimerUI();
+  actualizarHomeBadges();
+}
+
+function backDesdeTimers() {
+  if (document.getElementById('timerDisplay').style.display !== 'none') {
+    detenerTimer();
+  } else if (document.getElementById('pomodoroConfig').style.display !== 'none') {
+    cerrarPomodoroConfig();
+  } else {
+    goTo('home');
+  }
+}
+
+// Recalcular al volver del background
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && _timerActivo && !_timerPausado) {
+    _tick();
+  }
+});
+
+// ── CHECKLIST ──
+function itemsForCat(catId) {
+  return (checklist.items || []).filter(it => it.cat === catId);
+}
+
+async function cargarChecklist() {
+  try {
+    const r = await apiFetch(`${API}?action=checklist`);
+    const data = await r.json();
+    if (data && Array.isArray(data.items)) {
+      checklist = { items: data.items };
+      checklist.items.forEach(it => {
+        if (typeof it.id !== 'number') it.id = nextCheckId++;
+        else if (it.id >= nextCheckId) nextCheckId = it.id + 1;
+      });
+    } else {
+      checklist = { items: [] };
+    }
+  } catch(e) { checklist = { items: [] }; }
+  renderChecklist();
+  actualizarHomeBadges();
+}
+
+async function guardarChecklistApi() {
+  await apiFetch(`${API}?action=checklist`, { method: 'POST', body: JSON.stringify(checklist) });
+}
+
+function renderChecklist() {
+  const totalPend = (checklist.items || []).filter(it => !it.hecho).length;
+  const badgeMain = document.getElementById('badgeChecklist');
+  if (badgeMain) badgeMain.textContent = totalPend > 0 ? `${totalPend}` : '';
+
+  CHECKLIST_CATS.forEach(c => {
+    const pend = itemsForCat(c).filter(it => !it.hecho).length;
+    const cap = c.charAt(0).toUpperCase() + c.slice(1);
+    const el = document.getElementById('badge' + cap);
+    if (el) el.textContent = pend > 0 ? `${pend} pendiente${pend > 1 ? 's' : ''}` : '';
+  });
+
+  CHECKLIST_CATS.forEach(renderChecklistCat);
+}
+
+function _attachCheckHoldHandlers(container, recuperarFn, borrarFn) {
+  container.querySelectorAll('.item.eliminado').forEach(el => {
+    let timer = null, fired = false;
+    const id = parseInt(el.dataset.id);
+    const start = () => { fired = false; el.classList.add('holding'); timer = setTimeout(() => { fired = true; borrarFn(id); }, HOLD_MS); };
+    const cancel = () => { clearTimeout(timer); el.classList.remove('holding'); };
+    el.addEventListener('click', () => { if (!fired) recuperarFn(id); });
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchend', cancel);
+    el.addEventListener('touchcancel', cancel);
+    el.addEventListener('mousedown', start);
+    el.addEventListener('mouseup', cancel);
+    el.addEventListener('mouseleave', cancel);
+  });
+}
+
+function renderChecklistCat(catId) {
+  const all = itemsForCat(catId);
+  const pendiente = all.filter(it => !it.hecho).slice().sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
+  const hechos    = all.filter(it =>  it.hecho).slice().sort((a, b) => (b.hechoAt || 0) - (a.hechoAt || 0));
+
+  const cap = catId.charAt(0).toUpperCase() + catId.slice(1);
+  const badgeHdr = document.getElementById('badgePendientes' + cap);
+  if (badgeHdr) badgeHdr.textContent = pendiente.length > 0 ? `${pendiente.length}` : '';
+
+  const lp = document.getElementById('listaPendiente_check_' + catId);
+  const lh = document.getElementById('listaHecho_check_' + catId);
+  if (!lp || !lh) return;
+
+  lp.innerHTML = pendiente.length === 0
+    ? '<div class="empty-msg">La lista está vacía</div>'
+    : pendiente.map(it => `
+        <div class="item" data-id="${it.id}" onclick="eliminarCheckItem(${it.id}, event)">
+          <span class="item-check"></span>
+          <span class="item-name">${escHtml(it.name)}</span>
+        </div>`).join('');
+
+  lh.innerHTML = hechos.length === 0
+    ? '<div class="empty-msg">Nada hecho aún</div>'
+    : hechos.map(it => `
+        <div class="item eliminado" data-id="${it.id}">
+          <span class="item-check">✓</span>
+          <span class="item-name">${escHtml(it.name)}</span>
+          <span class="item-hint">mantén p. borrar</span>
+        </div>`).join('');
+
+  const view = document.getElementById('checklist' + cap);
+  if (view) { if (pendiente.length > 8) view.classList.add('compact'); else view.classList.remove('compact'); }
+
+  _attachCheckHoldHandlers(lh, recuperarCheckItem, borrarDefinitivoCheck);
+}
+
+async function anyadirCheckItem(catId) {
+  const input = document.getElementById('nuevoCheckItem_' + catId);
+  const val   = (input.value || '').trim();
+  if (!val) return;
+
+  const lower = val.toLowerCase();
+  const dup = (checklist.items || []).find(it => it.cat === catId && it.name.toLowerCase() === lower);
+  if (dup) { toast(`"${val}" ya está en la lista`); return; }
+
+  checklist.items.push({ id: nextCheckId++, name: val, cat: catId, hecho: false });
+  input.value = '';
+
+  renderChecklist();
+  actualizarHomeBadges();
+  await guardarChecklistApi();
+}
+
+async function maletaTerminada(catId) {
+  const hechos = itemsForCat(catId).filter(it => it.hecho);
+  if (hechos.length === 0) { toast('No hay elementos hechos que resetear'); return; }
+  hechos.forEach(it => { it.hecho = false; delete it.hechoAt; });
+  renderChecklist();
+  actualizarHomeBadges();
+  await guardarChecklistApi();
+  toast('Lista reseteada. ¡A preparar la maleta!');
+}
+
+async function eliminarCheckItem(id, e) {
+  if (wasScrolling) { wasScrolling = false; return; }
+  const it = (checklist.items || []).find(x => x.id === id);
+  if (!it) return;
+  if (e) confetti(e);
+
+  const pendBefore = {};
+  CHECKLIST_CATS.forEach(c => { pendBefore[c] = itemsForCat(c).filter(x => !x.hecho).length; });
+
+  it.hecho = true;
+  it.hechoAt = Date.now();
+
+  let algunoCompletado = false;
+  CHECKLIST_CATS.forEach(c => {
+    const after = itemsForCat(c).filter(x => !x.hecho).length;
+    if (pendBefore[c] > 0 && after === 0) { bigConfetti('¡Maleta terminada!'); algunoCompletado = true; }
+  });
+
+  const totalPend = checklist.items.filter(x => !x.hecho).length;
+  if (totalPend === 0 && algunoCompletado) setTimeout(() => bigConfetti('¡Maleta terminada!'), 600);
+
+  renderChecklist();
+  actualizarHomeBadges();
+  await guardarChecklistApi();
+}
+
+async function recuperarCheckItem(id) {
+  const it = (checklist.items || []).find(x => x.id === id);
+  if (!it) return;
+  it.hecho = false;
+  delete it.hechoAt;
+  renderChecklist();
+  actualizarHomeBadges();
+  await guardarChecklistApi();
+  toast(`"${it.name}" recuperado ✓`);
+}
+
+async function borrarDefinitivoCheck(id) {
+  const idx = (checklist.items || []).findIndex(x => x.id === id);
+  if (idx < 0) return;
+  const it = checklist.items[idx];
+  if (!confirm(`¿Borrar "${it.name}" definitivamente?`)) return;
+  checklist.items.splice(idx, 1);
+  renderChecklist();
+  actualizarHomeBadges();
+  await guardarChecklistApi();
+  toast(`"${it.name}" borrado definitivamente`);
+}
+
+CHECKLIST_CATS.forEach(catId => {
+  const input = document.getElementById('nuevoCheckItem_' + catId);
+  if (input) input.addEventListener('keydown', e => { if (e.key === 'Enter') anyadirCheckItem(catId); });
+});
+
+(function initChecklistScrollGuard() {
+  ['#checklist', '#checklistCamping', '#checklistFinSemana', '#checklistVacaciones'].forEach(sel => {
+    const sc = document.querySelector(sel + ' .scroll-content');
+    if (!sc) return;
+    sc.addEventListener('touchstart', e => { scrollStartY = e.touches[0].clientY; wasScrolling = false; }, { passive: true });
+    sc.addEventListener('touchmove', e => { if (scrollStartY !== null && Math.abs(e.touches[0].clientY - scrollStartY) > 10) wasScrolling = true; }, { passive: true });
+  });
+})();
+
 // ── INIT ──
 document.body.style.overflow = 'hidden';
 aplicarIconoTema();
@@ -1255,7 +1830,8 @@ if (!APP_TOKEN) pedirToken();
     cargarMenu(semanaSeleccionada),
     cargarCompra(),
     cargarPelis(),
-    cargarTareas()
+    cargarTareas(),
+    cargarChecklist()
   ]);
   actualizarHomeBadges();
   startCompraPolling();
