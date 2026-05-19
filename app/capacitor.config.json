@@ -1,0 +1,18 @@
+{
+  "appId": "dev.japozo.app",
+  "appName": "PozApp",
+  "webDir": "www",
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1500,
+      "backgroundColor": "#1a1a2e",
+      "androidSplashResourceName": "splash",
+      "showSpinner": false,
+      "autoHide": true
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_launcher",
+      "iconColor": "#00d4ff"
+    }
+  }
+}
