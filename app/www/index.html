@@ -8,7 +8,7 @@
   <title>PozApp</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/app.css?v=15" />
+  <link rel="stylesheet" href="css/app.css?v=16" />
   <script>
     // Aplica el tema antes de pintar para evitar parpadeo
     (function() {
@@ -43,32 +43,60 @@
   </div>
   <div class="home-buttons">
     <button class="home-btn menu-btn" onclick="goTo('menu')">
-      <img src="img/icon-menu.png" class="feature-icon" alt="" onerror="this.style.display='none'" />
-      <span class="btn-text"><span class="btn-label">Menu semanal</span><span class="btn-badge" id="homeSemana"></span></span>
+      <div class="icon-wrap">
+        <img src="img/icon-menu.png" class="feature-icon" alt="" onerror="this.style.display='none'" />
+        <span class="btn-badge" id="homeSemana"></span>
+      </div>
+      <span class="btn-label">Menú semanal</span>
     </button>
     <button class="home-btn compra-btn" onclick="goTo('compra')">
-      <img src="img/icon-compra.png" class="feature-icon" alt="" onerror="this.style.display='none'" />
-      <span class="btn-text"><span class="btn-label">Lista de la compra</span><span class="btn-badge" id="homePendientes"></span></span>
+      <div class="icon-wrap">
+        <img src="img/icon-compra.png" class="feature-icon" alt="" onerror="this.style.display='none'" />
+        <span class="btn-badge" id="homePendientes"></span>
+      </div>
+      <span class="btn-label">Lista compra</span>
     </button>
     <button class="home-btn timer-btn" onclick="goTo('timers')">
-      <img src="img/icon-timers.png" class="feature-icon" alt="" onerror="this.outerHTML='<span class=\'feature-icon timer-icon-placeholder\'>&#9201;</span>'" />
-      <span class="btn-text"><span class="btn-label">Temporizadores</span><span class="btn-badge" id="homeTimers"></span></span>
+      <div class="icon-wrap">
+        <img src="img/icon-timers.png" class="feature-icon" alt="" onerror="this.outerHTML='<span class=\'feature-icon timer-icon-placeholder\'>&#9201;</span>'" />
+        <span class="btn-badge" id="homeTimers"></span>
+      </div>
+      <span class="btn-label">Timers</span>
     </button>
     <button class="home-btn tareas-btn" onclick="goTo('tareas')">
-      <img src="img/icon-tareas.png" class="feature-icon" alt="" onerror="this.style.display='none'" />
-      <span class="btn-text"><span class="btn-label">Tareas</span><span class="btn-badge" id="homeTareas"></span></span>
+      <div class="icon-wrap">
+        <img src="img/icon-tareas.png" class="feature-icon" alt="" onerror="this.style.display='none'" />
+        <span class="btn-badge" id="homeTareas"></span>
+      </div>
+      <span class="btn-label">Tareas</span>
     </button>
     <button class="home-btn checklist-btn" onclick="goTo('checklist')">
-      <img src="img/icon-checklist.png" class="feature-icon" alt="" onerror="this.outerHTML='<span class=\'feature-icon checklist-icon-ph\'>&#9989;</span>'" />
-      <span class="btn-text"><span class="btn-label">Checklist</span><span class="btn-badge" id="homeChecklist"></span></span>
+      <div class="icon-wrap">
+        <img src="img/icon-checklist.png" class="feature-icon" alt="" onerror="this.outerHTML='<span class=\'feature-icon checklist-icon-ph\'>&#9989;</span>'" />
+        <span class="btn-badge" id="homeChecklist"></span>
+      </div>
+      <span class="btn-label">Checklist</span>
     </button>
     <button class="home-btn pelis-btn" onclick="goTo('pelis')">
-      <img src="img/icon-pelis.png" class="feature-icon" alt="" onerror="this.style.display='none'" />
-      <span class="btn-text"><span class="btn-label">Pelis y series</span><span class="btn-badge" id="homePelis"></span></span>
+      <div class="icon-wrap">
+        <img src="img/icon-pelis.png" class="feature-icon" alt="" onerror="this.style.display='none'" />
+        <span class="btn-badge" id="homePelis"></span>
+      </div>
+      <span class="btn-label">Pelis y series</span>
     </button>
     <button class="home-btn datos-btn" onclick="abrirDatos()">
-      <img src="img/icon-datos.png" class="feature-icon" alt="" onerror="this.style.display='none'" />
-      <span class="btn-text"><span class="btn-label">Datos</span><span class="btn-badge" id="homeDatos"></span></span>
+      <div class="icon-wrap">
+        <img src="img/icon-datos.png" class="feature-icon" alt="" onerror="this.style.display='none'" />
+        <span class="btn-badge" id="homeDatos"></span>
+      </div>
+      <span class="btn-label">Datos</span>
+    </button>
+    <button class="home-btn recetas-btn" onclick="goTo('recetario')">
+      <div class="icon-wrap">
+        <img src="img/icon-recetario.svg" class="feature-icon" alt="" />
+        <span class="btn-badge" id="homeRecetas"></span>
+      </div>
+      <span class="btn-label">Recetario</span>
     </button>
   </div>
 </div>
@@ -452,6 +480,34 @@
   </div>
 </div>
 
+<!-- RECETARIO -->
+<div id="recetario" class="view">
+  <div class="inner-header">
+    <button class="back-btn" onclick="goTo('home')">←</button>
+    <img src="img/icon-recetario.svg" class="header-icon" alt="" />
+    <span class="inner-title">Recetario</span>
+    <span class="inner-badge" id="badgeRecetas" style="background:var(--recetas-dim);color:var(--recetas)"></span>
+  </div>
+  <div class="scroll-content">
+    <div class="compra-add compra-add-wrap" style="flex-direction:column;align-items:stretch;gap:8px">
+      <input class="compra-field compra-field-main" id="nuevaRecetaNombre" type="text" placeholder="Nombre de la receta..." />
+      <div>
+        <div class="receta-field-label">Ingredientes</div>
+        <textarea class="receta-textarea" id="nuevaRecetaIngredientes" placeholder="Un ingrediente por línea..."></textarea>
+      </div>
+      <div>
+        <div class="receta-field-label">Preparación</div>
+        <textarea class="receta-textarea" id="nuevaRecetaPreparacion" placeholder="Pasos de la receta..."></textarea>
+      </div>
+      <button class="add-btn add-btn-full" style="background:var(--recetas)" onclick="anyadirReceta()">Añadir receta</button>
+    </div>
+    <div class="compra-section">
+      <div class="section-label">Recetas</div>
+      <div class="item-list" id="listaRecetas"><div class="empty-msg">Sin recetas todavía</div></div>
+    </div>
+  </div>
+</div>
+
 <!-- PIN OVERLAY -->
 <div class="pin-overlay" id="pinOverlay" style="display:none">
   <div class="pin-card">
@@ -482,6 +538,6 @@
 <div class="toast" id="toast"></div>
 <input type="file" id="fotoInput" accept="image/*" style="display:none" />
 
-<script src="js/app.js?v=26"></script>
+<script src="js/app.js?v=27"></script>
 </body>
 </html>

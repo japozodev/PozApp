@@ -143,11 +143,14 @@ const CHECKLIST_CATS = ['camping', 'finSemana', 'vacaciones'];
 const CHECKLIST_LABELS = { camping: 'Camping', finSemana: 'Fin de semana', vacaciones: 'Vacaciones' };
 let pelis = { items: [] };
 let tareas = { pendiente: [], eliminados: [] };
+let recetario = { items: [] };
+let recetaEditando = -1;
+let recetaBackup = null;
 
 // ── NAVEGACIÓN ──
 let vistaActual = 'home';
 
-const BTN_VIEW_MAP = { menu: '.menu-btn', compra: '.compra-btn', pelis: '.pelis-btn', tareas: '.tareas-btn', datos: '.datos-btn', timers: '.timer-btn', checklist: '.checklist-btn' };
+const BTN_VIEW_MAP = { menu: '.menu-btn', compra: '.compra-btn', pelis: '.pelis-btn', tareas: '.tareas-btn', datos: '.datos-btn', timers: '.timer-btn', checklist: '.checklist-btn', recetario: '.recetas-btn' };
 
 function goTo(view) {
   if (vistaActual === 'datos' && view !== 'datos') {
@@ -471,6 +474,16 @@ async function guardarPelisApi() {
   await apiFetch(`${API}?action=pelis`, { method: 'POST', body: JSON.stringify(pelis) });
 }
 
+async function cargarRecetario() {
+  try { const r = await apiFetch(`${API}?action=recetario`); recetario = await r.json(); } catch(e) {}
+  renderRecetario();
+  actualizarHomeBadges();
+}
+
+async function guardarRecetarioApi() {
+  await apiFetch(`${API}?action=recetario`, { method: 'POST', body: JSON.stringify(recetario) });
+}
+
 async function cargarTareas() {
   try { const r = await apiFetch(`${API}?action=tareas`); tareas = await r.json(); } catch(e) {}
   renderTareas();
@@ -556,24 +569,25 @@ async function limpiarMenu() {
 // ── BADGES ──
 function actualizarHomeBadges() {
   const p = (compra.items || []).filter(it => !it.comprado).length;
-  document.getElementById('homePendientes').textContent = p > 0 ? `${p} pendiente${p > 1 ? 's' : ''}` : '';
-  const esHoy = semanaSeleccionada === semanaActual();
-  document.getElementById('homeSemana').textContent = esHoy ? 'Semana actual' : formatSemana(semanaSeleccionada);
+  document.getElementById('homePendientes').textContent = p > 0 ? `${p}` : '';
+  document.getElementById('homeSemana').textContent = '';
   const np = pelis.items?.length || 0;
-  document.getElementById('homePelis').textContent = np > 0 ? `${np} titulo${np > 1 ? 's' : ''}` : '';
+  document.getElementById('homePelis').textContent = np > 0 ? `${np}` : '';
   const nt = tareas.pendiente?.length || 0;
-  document.getElementById('homeTareas').textContent = nt > 0 ? `${nt} pendiente${nt > 1 ? 's' : ''}` : '';
+  document.getElementById('homeTareas').textContent = nt > 0 ? `${nt}` : '';
   const el = document.getElementById('homeDatos');
-  if (el) {
-    const nd = datosPlaintext?.fichas?.length || 0;
-    el.textContent = nd > 0 ? `${nd} ficha${nd > 1 ? 's' : ''}` : '🔒';
-  }
+  if (el) el.textContent = '';
   const ht = document.getElementById('homeTimers');
-  if (ht) ht.textContent = _timerActivo ? 'En curso' : '';
+  if (ht) ht.textContent = _timerActivo ? '▶' : '';
   const hc = document.getElementById('homeChecklist');
   if (hc) {
     const nc = (checklist.items || []).filter(it => !it.hecho).length;
-    hc.textContent = nc > 0 ? `${nc} pendiente${nc > 1 ? 's' : ''}` : '';
+    hc.textContent = nc > 0 ? `${nc}` : '';
+  }
+  const hr = document.getElementById('homeRecetas');
+  if (hr) {
+    const nrec = recetario.items?.length || 0;
+    hr.textContent = nrec > 0 ? `${nrec}` : '';
   }
 }
 
@@ -963,6 +977,102 @@ async function borrarPeli(i) {
 }
 
 document.getElementById('nuevaPeli').addEventListener('keydown', e => { if (e.key === 'Enter') anyadirPeli(); });
+
+// ── RECETARIO ──
+function renderRecetario() {
+  const list = document.getElementById('listaRecetas');
+  const items = recetario.items || [];
+  const badge = document.getElementById('badgeRecetas');
+  if (badge) badge.textContent = items.length > 0 ? items.length : '';
+  if (!items.length) {
+    list.innerHTML = '<div class="empty-msg">Sin recetas todavía</div>';
+    return;
+  }
+  list.innerHTML = items.map((r, i) => {
+    if (i === recetaEditando) {
+      return `<div class="item peli-editing" style="border-color:var(--recetas)">
+        <div class="peli-edit-fields">
+          <input class="compra-field" data-rkey="nombre" value="${escHtml(r.nombre)}" placeholder="Nombre..." />
+          <div><div class="receta-field-label">Ingredientes</div>
+          <textarea class="receta-textarea" data-rkey="ingredientes">${escHtml(r.ingredientes)}</textarea></div>
+          <div><div class="receta-field-label">Preparación</div>
+          <textarea class="receta-textarea" data-rkey="preparacion">${escHtml(r.preparacion)}</textarea></div>
+        </div>
+        <div class="peli-edit-actions" style="margin-top:8px">
+          <button class="add-btn" style="background:var(--recetas);flex:1" onclick="guardarReceta(${i})">Guardar</button>
+          <button class="add-btn" style="background:var(--ink-soft);flex:1" onclick="cancelarReceta(${i})">Cancelar</button>
+        </div>
+      </div>`;
+    }
+    const ingLines = (r.ingredientes || '').trim();
+    const prepLines = (r.preparacion || '').trim();
+    return `<div class="item peli-item">
+      <div class="peli-top">
+        <span class="item-name">${escHtml(r.nombre)}</span>
+        <button class="item-action-btn" onclick="editarReceta(${i})" title="Editar">✏️</button>
+        <button class="item-action-btn" onclick="borrarReceta(${i})" title="Borrar">🗑</button>
+      </div>
+      ${ingLines ? `<div><div class="receta-section-title">Ingredientes</div><div class="receta-body">${escHtml(ingLines)}</div></div>` : ''}
+      ${prepLines ? `<div><div class="receta-section-title">Preparación</div><div class="receta-body">${escHtml(prepLines)}</div></div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function editarReceta(i) {
+  recetaBackup = JSON.parse(JSON.stringify(recetario.items[i]));
+  recetaEditando = i;
+  renderRecetario();
+}
+
+async function guardarReceta(i) {
+  const card = document.querySelectorAll('#listaRecetas .item')[0];
+  const editCard = document.querySelector('#listaRecetas .peli-editing');
+  if (editCard) {
+    editCard.querySelectorAll('[data-rkey]').forEach(el => {
+      recetario.items[i][el.dataset.rkey] = el.value.trim();
+    });
+  }
+  recetaEditando = -1;
+  recetaBackup = null;
+  renderRecetario(); actualizarHomeBadges();
+  await guardarRecetarioApi();
+}
+
+function cancelarReceta(i) {
+  if (recetaBackup !== null && recetaEditando >= 0) {
+    recetario.items[recetaEditando] = recetaBackup;
+  }
+  recetaEditando = -1;
+  recetaBackup = null;
+  renderRecetario();
+}
+
+async function anyadirReceta() {
+  const nInput = document.getElementById('nuevaRecetaNombre');
+  const nombre = nInput.value.trim();
+  if (!nombre) { nInput.focus(); return; }
+  const ingredientes = document.getElementById('nuevaRecetaIngredientes').value.trim();
+  const preparacion = document.getElementById('nuevaRecetaPreparacion').value.trim();
+  recetario.items.push({ nombre, ingredientes, preparacion });
+  nInput.value = '';
+  document.getElementById('nuevaRecetaIngredientes').value = '';
+  document.getElementById('nuevaRecetaPreparacion').value = '';
+  renderRecetario(); actualizarHomeBadges();
+  await guardarRecetarioApi();
+}
+
+async function borrarReceta(i) {
+  const nombre = recetario.items[i].nombre;
+  if (!confirm(`¿Borrar "${nombre}"?`)) return;
+  recetario.items.splice(i, 1);
+  if (recetaEditando === i) { recetaEditando = -1; recetaBackup = null; }
+  else if (recetaEditando > i) recetaEditando--;
+  renderRecetario(); actualizarHomeBadges();
+  await guardarRecetarioApi();
+  toast(`"${nombre}" borrado`);
+}
+
+document.getElementById('nuevaRecetaNombre').addEventListener('keydown', e => { if (e.key === 'Enter') anyadirReceta(); });
 
 // ── TAREAS ──
 function formatFecha(iso) {
@@ -1978,7 +2088,8 @@ if (!APP_TOKEN) pedirToken();
     cargarCompra(),
     cargarPelis(),
     cargarTareas(),
-    cargarChecklist()
+    cargarChecklist(),
+    cargarRecetario()
   ]);
   actualizarHomeBadges();
   startCompraPolling();
