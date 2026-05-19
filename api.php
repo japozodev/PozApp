@@ -1,6 +1,14 @@
 <?php
 header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: *');
+
+// Permitir PWA (japozo.dev) y APK Capacitor (capacitor://localhost, http://localhost)
+$allowed_origins = ['https://japozo.dev', 'capacitor://localhost', 'http://localhost', 'https://localhost'];
+$origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+if (in_array($origin, $allowed_origins)) {
+    header('Access-Control-Allow-Origin: ' . $origin);
+} else {
+    header('Access-Control-Allow-Origin: https://japozo.dev');
+}
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, X-App-Token');
 
@@ -32,10 +40,12 @@ if (!password_verify($token, TOKEN_HASH)) {
 // ── CONFIG ──
 $MAX_BYTES    = 524288;
 $WEEKS_DIR    = __DIR__ . '/semanas/';
-$COMPRA_FILE  = __DIR__ . '/data-compra.json';
-$PELIS_FILE   = __DIR__ . '/data-pelis.json';
-$TAREAS_FILE  = __DIR__ . '/data-tareas.json';
-$DATOS_FILE   = __DIR__ . '/data-datos.json';
+$COMPRA_FILE     = __DIR__ . '/data-compra.json';
+$PELIS_FILE      = __DIR__ . '/data-pelis.json';
+$TAREAS_FILE     = __DIR__ . '/data-tareas.json';
+$DATOS_FILE      = __DIR__ . '/data-datos.json';
+$CHECKLIST_FILE  = __DIR__ . '/data-checklist.json';
+$RECETARIO_FILE  = __DIR__ . '/data-recetario.json';
 
 // Migracion: data.json -> data-compra.json (una sola vez)
 $OLD_COMPRA = __DIR__ . '/data.json';
@@ -84,6 +94,10 @@ if ($method === 'GET') {
         echo file_exists($TAREAS_FILE) ? file_get_contents($TAREAS_FILE) : json_encode(['pendiente' => [], 'eliminados' => []]);
     } elseif ($action === 'datos') {
         echo file_exists($DATOS_FILE) ? file_get_contents($DATOS_FILE) : json_encode(new stdClass);
+    } elseif ($action === 'checklist') {
+        echo file_exists($CHECKLIST_FILE) ? file_get_contents($CHECKLIST_FILE) : json_encode(['items' => []]);
+    } elseif ($action === 'recetario') {
+        echo file_exists($RECETARIO_FILE) ? file_get_contents($RECETARIO_FILE) : json_encode(['items' => []]);
     } else {
         http_response_code(400);
         echo json_encode(['error' => 'Accion desconocida']);
@@ -99,15 +113,19 @@ if ($method === 'POST') {
 
     if ($action === 'menu') {
         if (!semanaValida($week)) { http_response_code(400); echo json_encode(['error' => 'Semana invalida']); exit; }
-        file_put_contents($WEEKS_DIR . 'menu-' . $week . '.json', json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        file_put_contents($WEEKS_DIR . 'menu-' . $week . '.json', json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
     } elseif ($action === 'compra') {
-        file_put_contents($COMPRA_FILE, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        file_put_contents($COMPRA_FILE, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
     } elseif ($action === 'pelis') {
-        file_put_contents($PELIS_FILE, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        file_put_contents($PELIS_FILE, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
     } elseif ($action === 'tareas') {
-        file_put_contents($TAREAS_FILE, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        file_put_contents($TAREAS_FILE, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
     } elseif ($action === 'datos') {
-        file_put_contents($DATOS_FILE, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        file_put_contents($DATOS_FILE, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
+    } elseif ($action === 'checklist') {
+        file_put_contents($CHECKLIST_FILE, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
+    } elseif ($action === 'recetario') {
+        file_put_contents($RECETARIO_FILE, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
     }
     echo json_encode(['ok' => true]);
     exit;
