@@ -1025,7 +1025,6 @@ function editarReceta(i) {
 }
 
 async function guardarReceta(i) {
-  const card = document.querySelectorAll('#listaRecetas .item')[0];
   const editCard = document.querySelector('#listaRecetas .peli-editing');
   if (editCard) {
     editCard.querySelectorAll('[data-rkey]').forEach(el => {
