@@ -146,6 +146,7 @@ let tareas = { pendiente: [], eliminados: [] };
 let recetario = { items: [] };
 let recetaEditando = -1;
 let recetaBackup = null;
+let recetaExpandida = -1;
 
 // ── NAVEGACIÓN ──
 let vistaActual = 'home';
@@ -578,7 +579,7 @@ function actualizarHomeBadges() {
   const el = document.getElementById('homeDatos');
   if (el) el.textContent = '';
   const ht = document.getElementById('homeTimers');
-  if (ht) ht.textContent = _timerActivo ? '▶' : '';
+  if (ht) ht.textContent = (_timerActivo || _timers.some(t => !t.alarming)) ? '▶' : '';
   const hc = document.getElementById('homeChecklist');
   if (hc) {
     const nc = (checklist.items || []).filter(it => !it.hecho).length;
@@ -998,28 +999,42 @@ function renderRecetario() {
           <div><div class="receta-field-label">Preparación</div>
           <textarea class="receta-textarea" data-rkey="preparacion">${escHtml(r.preparacion)}</textarea></div>
         </div>
-        <div class="peli-edit-actions" style="margin-top:8px">
-          <button class="add-btn" style="background:var(--recetas);flex:1" onclick="guardarReceta(${i})">Guardar</button>
-          <button class="add-btn" style="background:var(--ink-soft);flex:1" onclick="cancelarReceta(${i})">Cancelar</button>
+        <div class="peli-edit-actions" style="margin-top:12px">
+          <button class="add-btn receta-action-btn" style="background:var(--recetas);flex:1" onclick="guardarReceta(${i})">Guardar</button>
+          <button class="add-btn receta-action-btn" style="background:var(--ink-soft);flex:1" onclick="cancelarReceta(${i})">Cancelar</button>
         </div>
       </div>`;
     }
+    const expandida = i === recetaExpandida;
     const ingLines = (r.ingredientes || '').trim();
     const prepLines = (r.preparacion || '').trim();
-    return `<div class="item peli-item">
+    return `<div class="item peli-item receta-item${expandida ? ' receta-open' : ''}" onclick="toggleReceta(${i})">
       <div class="peli-top">
         <span class="item-name">${escHtml(r.nombre)}</span>
-        <button class="item-action-btn" onclick="editarReceta(${i})" title="Editar">✏️</button>
-        <button class="item-action-btn" onclick="borrarReceta(${i})" title="Borrar">🗑</button>
+        <span class="receta-chevron">${expandida ? '▲' : '▼'}</span>
       </div>
-      ${ingLines ? `<div><div class="receta-section-title">Ingredientes</div><div class="receta-body">${escHtml(ingLines)}</div></div>` : ''}
-      ${prepLines ? `<div><div class="receta-section-title">Preparación</div><div class="receta-body">${escHtml(prepLines)}</div></div>` : ''}
+      ${expandida ? `
+      <div class="receta-detalle" onclick="event.stopPropagation()">
+        ${ingLines ? `<div><div class="receta-section-title">Ingredientes</div><div class="receta-body">${escHtml(ingLines)}</div></div>` : ''}
+        ${prepLines ? `<div><div class="receta-section-title">Preparación</div><div class="receta-body">${escHtml(prepLines)}</div></div>` : ''}
+        <div class="receta-btns">
+          <button class="receta-accion-btn" onclick="editarReceta(${i})" title="Editar">✏️ Editar</button>
+          <button class="receta-accion-btn receta-accion-borrar" onclick="borrarReceta(${i})" title="Borrar">🗑 Borrar</button>
+        </div>
+      </div>` : ''}
     </div>`;
   }).join('');
 }
 
+function toggleReceta(i) {
+  if (recetaEditando >= 0) return;
+  recetaExpandida = recetaExpandida === i ? -1 : i;
+  renderRecetario();
+}
+
 function editarReceta(i) {
   recetaBackup = JSON.parse(JSON.stringify(recetario.items[i]));
+  recetaExpandida = -1;
   recetaEditando = i;
   renderRecetario();
 }
@@ -1033,6 +1048,7 @@ async function guardarReceta(i) {
   }
   recetaEditando = -1;
   recetaBackup = null;
+  recetaExpandida = -1;
   renderRecetario(); actualizarHomeBadges();
   await guardarRecetarioApi();
 }
@@ -1043,6 +1059,7 @@ function cancelarReceta(i) {
   }
   recetaEditando = -1;
   recetaBackup = null;
+  recetaExpandida = -1;
   renderRecetario();
 }
 
@@ -1066,6 +1083,8 @@ async function borrarReceta(i) {
   recetario.items.splice(i, 1);
   if (recetaEditando === i) { recetaEditando = -1; recetaBackup = null; }
   else if (recetaEditando > i) recetaEditando--;
+  if (recetaExpandida === i) recetaExpandida = -1;
+  else if (recetaExpandida > i) recetaExpandida--;
   renderRecetario(); actualizarHomeBadges();
   await guardarRecetarioApi();
   toast(`"${nombre}" borrado`);
@@ -1463,13 +1482,13 @@ async function _requestNotifPermission() {
 }
 
 // Programa la notificación al INICIAR el timer — Android la entrega aunque la app esté cerrada
-async function _scheduleTimerNotif(label, endMs) {
+async function _scheduleTimerNotif(label, endMs, notifId = 1) {
   if (!_notifOk()) return;
   try {
     const { LocalNotifications } = Capacitor.Plugins;
-    await LocalNotifications.cancel({ notifications: [{ id: 1 }] });
+    await LocalNotifications.cancel({ notifications: [{ id: notifId }] });
     await LocalNotifications.schedule({ notifications: [{
-      id: 1,
+      id: notifId,
       title: 'PozApp',
       body: label + ' completado',
       schedule: { at: new Date(endMs), allowWhileIdle: true },
@@ -1480,21 +1499,29 @@ async function _scheduleTimerNotif(label, endMs) {
   } catch(e) {}
 }
 
-async function _cancelNotif() {
+async function _cancelNotif(notifId = 1) {
   if (!_notifOk()) return;
-  try { await Capacitor.Plugins.LocalNotifications.cancel({ notifications: [{ id: 1 }] }); } catch(e) {}
+  try { await Capacitor.Plugins.LocalNotifications.cancel({ notifications: [{ id: notifId }] }); } catch(e) {}
 }
 
 let _timerActivo = false;
 let _timerInterval = null;
 let _timerPausado = false;
 let _timerConfig = null;   // { type, totalSecs, endTime, remaining, rounds, currentRound, phase, workSecs, restSecs }
+let _timers = [];          // timers simples múltiples: [{ id, label, totalSecs, remaining, endTime, paused, alarming }]
+let _timerNextId = 100;    // IDs de notificación para timers simples
 function _requestWakeLock() {
   try { if (_notifOk()) Capacitor.Plugins.CapacitorKeepAwake.keepAwake(); } catch(e) {}
 }
 
 function _releaseWakeLock() {
   try { if (_notifOk()) Capacitor.Plugins.CapacitorKeepAwake.allowSleep(); } catch(e) {}
+}
+function _releaseWakeLockIfIdle() {
+  if (_timers.length === 0 && !_timerActivo) _releaseWakeLock();
+}
+function _clearComplexTimerInterval() {
+  if (_timers.length === 0) clearInterval(_timerInterval);
 }
 // ── Sonidos intercambiables ──
 // Para cambiar sonidos, sustituir los mp3 en audio/
@@ -1538,8 +1565,21 @@ function _fmtTimeHMS(secs) {
 
 const COUNTDOWN_SECS = 5;
 
-function iniciarTimer(type, totalSecs) {
+function iniciarTimer(type, totalSecs, nombre) {
   try { [_sndBeep, _sndAlarm, _sndCountdown, _sndWorkEnd, _sndRestEnd, _sndDescanso].forEach(a => a.load()); } catch(e) {}
+
+  if (type === 'simple') {
+    const label = (nombre && nombre.trim()) ? nombre.trim() : (totalSecs >= 60 ? (totalSecs / 60) + ' min' : totalSecs + 's');
+    const notifId = _timerNextId++;
+    const t = { id: notifId, label, totalSecs, remaining: totalSecs, endTime: Date.now() + totalSecs * 1000, paused: false, alarming: false };
+    _timers.push(t);
+    _scheduleTimerNotif(label, t.endTime, notifId);
+    _requestWakeLock();
+    _startTick();
+    _renderSimpleTimers();
+    actualizarHomeBadges();
+    return;
+  }
 
   if (type === 'tabata') {
     _timerConfig = { type: 'interval', isTabata: true, label: 'Tabata', rounds: 8, currentRound: 1, phase: 'countdown', workSecs: 20, restSecs: 10, totalSecs: COUNTDOWN_SECS, remaining: COUNTDOWN_SECS, endTime: Date.now() + COUNTDOWN_SECS * 1000 };
@@ -1547,15 +1587,10 @@ function iniciarTimer(type, totalSecs) {
     _timerConfig = { type: 'interval', label: 'Rehabilitación', rounds: 10, currentRound: 1, phase: 'countdown', workSecs: 30, restSecs: 30, totalSecs: COUNTDOWN_SECS, remaining: COUNTDOWN_SECS, endTime: Date.now() + COUNTDOWN_SECS * 1000 };
   } else if (type === 'comida') {
     _timerConfig = { type: 'stopwatch', label: 'Comida', elapsed: 0, startTime: Date.now(), beepFired: false };
-  } else {
-    _timerConfig = { type: 'simple', label: totalSecs >= 60 ? (totalSecs / 60) + ' min' : totalSecs + 's', totalSecs, remaining: totalSecs, endTime: Date.now() + totalSecs * 1000 };
   }
   _timerActivo = true;
   _timerPausado = false;
   _requestWakeLock();
-  // Programar notificación al inicio con hora exacta de fin (funciona aunque la app esté cerrada)
-  const _now = Date.now();
-  if (type === 'simple')      _scheduleTimerNotif(_timerConfig.label, _now + totalSecs * 1000);
   _mostrarTimerUI();
   if (_timerConfig.phase === 'countdown') _playCountdown();
   _startTick();
@@ -1596,10 +1631,19 @@ function iniciarPomodoro() {
 
 function iniciarTimerCustom() {
   const input = document.getElementById('timerCustomMin');
+  const nameInput = document.getElementById('timerCustomName');
   const mins = parseInt(input.value);
   if (!mins || mins < 1) { toast('Introduce minutos válidos'); return; }
-  iniciarTimer('simple', mins * 60);
+  iniciarTimer('simple', mins * 60, nameInput ? nameInput.value : '');
   input.value = '';
+  if (nameInput) nameInput.value = '';
+}
+
+function iniciarTimerPreset(secs) {
+  const nameInput = document.getElementById('timerCustomName');
+  const nombre = nameInput ? nameInput.value.trim() : '';
+  iniciarTimer('simple', secs, nombre);
+  if (nameInput) nameInput.value = '';
 }
 
 function _mostrarTimerUI() {
@@ -1714,6 +1758,19 @@ function _startTick() {
 }
 
 function _tick() {
+  // ── Timers simples múltiples ──
+  if (_timers.length > 0) {
+    let newlyFinished = false;
+    _timers.forEach(t => {
+      if (t.alarming || t.paused) return;
+      t.remaining = Math.max(0, Math.ceil((t.endTime - Date.now()) / 1000));
+      if (t.remaining <= 0) { t.alarming = true; newlyFinished = true; }
+    });
+    if (newlyFinished && _sndAlarm.paused) _playAlarm();
+    _renderSimpleTimers();
+    actualizarHomeBadges();
+  }
+
   if (!_timerActivo || _timerPausado || !_timerConfig) return;
   const c = _timerConfig;
 
@@ -1789,7 +1846,7 @@ function _tick() {
 }
 
 function _timerFinish() {
-  clearInterval(_timerInterval);
+  _clearComplexTimerInterval();
   _timerActivo = false;
   _timerPausado = false;
   document.getElementById('timerTime').textContent = '00:00';
@@ -1824,7 +1881,7 @@ function pausarTimer() {
     _timerConfig.remaining = Math.max(0, Math.ceil((_timerConfig.endTime - Date.now()) / 1000));
     _timerPausado = true;
     _cancelNotif();
-    clearInterval(_timerInterval);
+    _clearComplexTimerInterval();
   }
   _renderTimer();
 }
@@ -1858,12 +1915,12 @@ function reiniciarTimer() {
 }
 
 function detenerTimer() {
-  clearInterval(_timerInterval);
   _timerActivo = false;
   _timerPausado = false;
   _timerConfig = null;
   _cancelNotif();
-  _releaseWakeLock();
+  _clearComplexTimerInterval();
+  _releaseWakeLockIfIdle();
   _unlockOrientation();
   _ocultarTimerUI();
   actualizarHomeBadges();
@@ -1883,9 +1940,71 @@ function backDesdeTimers() {
   }
 }
 
+function _renderSimpleTimers() {
+  const container = document.getElementById('simpleTimersList');
+  if (!container) return;
+  if (_timers.length === 0) { container.style.display = 'none'; container.innerHTML = ''; return; }
+  container.style.display = '';
+  container.innerHTML = _timers.map(t => {
+    const pct = t.alarming ? 100 : Math.round(((t.totalSecs - t.remaining) / t.totalSecs) * 100);
+    const timeStr = t.alarming ? '00:00' : _fmtTime(t.remaining);
+    const alarmingClass = t.alarming ? ' alarming' : '';
+    const pausedClass = (!t.alarming && t.paused) ? ' stc-paused' : '';
+    return `<div class="simple-timer-card${alarmingClass}${pausedClass}">
+      <div class="stc-inner">
+        <div class="stc-row">
+          <span class="stc-label">${t.label}</span>
+          <span class="stc-time">${timeStr}</span>
+          ${!t.alarming ? `<button class="stc-btn" onclick="_pausarSimpleTimer(${t.id})">${t.paused ? 'Reanudar' : 'Pausa'}</button>` : ''}
+          <button class="stc-btn stc-btn-stop" onclick="${t.alarming ? '_pararAlarmaSimple' : '_detenerSimpleTimer'}(${t.id})">${t.alarming ? 'Parar' : 'Detener'}</button>
+        </div>
+        <div class="stc-progress-track"><div class="stc-progress-fill" style="width:${pct}%"></div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function _detenerSimpleTimer(id) {
+  const idx = _timers.findIndex(t => t.id === id);
+  if (idx === -1) return;
+  _cancelNotif(_timers[idx].id);
+  _timers.splice(idx, 1);
+  if (_timers.length === 0 && !_timerActivo) clearInterval(_timerInterval);
+  _releaseWakeLockIfIdle();
+  _renderSimpleTimers();
+  actualizarHomeBadges();
+}
+
+function _pararAlarmaSimple(id) {
+  const idx = _timers.findIndex(t => t.id === id);
+  if (idx === -1) return;
+  _timers.splice(idx, 1);
+  if (!_timers.some(t => t.alarming)) _stopAlarm();
+  if (_timers.length === 0 && !_timerActivo) clearInterval(_timerInterval);
+  _releaseWakeLockIfIdle();
+  _renderSimpleTimers();
+  actualizarHomeBadges();
+}
+
+function _pausarSimpleTimer(id) {
+  const t = _timers.find(t => t.id === id);
+  if (!t || t.alarming) return;
+  if (t.paused) {
+    t.endTime = Date.now() + t.remaining * 1000;
+    t.paused = false;
+    _scheduleTimerNotif(t.label, t.endTime, t.id);
+    if (_timers.some(tt => !tt.paused && !tt.alarming) || _timerActivo) _startTick();
+  } else {
+    t.remaining = Math.max(0, Math.ceil((t.endTime - Date.now()) / 1000));
+    t.paused = true;
+    _cancelNotif(t.id);
+  }
+  _renderSimpleTimers();
+}
+
 // Recalcular al volver del background
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && _timerActivo && !_timerPausado) {
+  if (document.visibilityState === 'visible' && (_timerActivo || _timers.length > 0) && !_timerPausado) {
     _tick();
   }
 });

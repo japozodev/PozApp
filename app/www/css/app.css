@@ -360,6 +360,15 @@ html, body {
 
 .icon-wrap .btn-badge:not(:empty) { display: flex; }
 
+.menu-btn .icon-wrap .btn-badge      { background: var(--accent); }
+.compra-btn .icon-wrap .btn-badge    { background: var(--accent2); }
+.timer-btn .icon-wrap .btn-badge     { background: #d946ef; }
+.tareas-btn .icon-wrap .btn-badge    { background: var(--tareas); }
+.checklist-btn .icon-wrap .btn-badge { background: var(--checklist); }
+.pelis-btn .icon-wrap .btn-badge     { background: var(--pelis); }
+.datos-btn .icon-wrap .btn-badge     { background: var(--datos); }
+.recetas-btn .icon-wrap .btn-badge   { background: var(--recetas); }
+
 .home-btn.menu-btn       { border-top: 4px solid var(--accent); }
 .home-btn.compra-btn     { border-top: 4px solid var(--accent2); }
 .home-btn.pelis-btn      { border-top: 4px solid var(--pelis); }
@@ -419,6 +428,37 @@ html, body {
   color: var(--recetas);
   font-weight: 600;
   margin-bottom: 2px;
+}
+
+.receta-item { cursor: pointer; }
+.receta-chevron { font-size: .8rem; color: var(--ink-soft); flex-shrink: 0; }
+.receta-open { border-color: var(--recetas) !important; }
+
+.receta-detalle { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+
+.receta-btns { display: flex; gap: 10px; margin-top: 4px; }
+
+.receta-accion-btn {
+  flex: 1;
+  padding: 13px 10px;
+  font-size: 1rem;
+  font-weight: 600;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1.5px solid var(--border);
+  cursor: pointer;
+  transition: opacity .15s;
+}
+.receta-accion-btn:active { opacity: .7; }
+.receta-accion-borrar { color: #ef4444; border-color: #ef4444; }
+
+.receta-action-btn {
+  padding: 13px 20px;
+  font-size: 1rem;
+  font-weight: 600;
+  min-height: 48px;
 }
 
 /* ── HEADER INTERIOR ── */
@@ -1669,4 +1709,96 @@ html, body {
 #timers .landscape-mode .timer-alarm-stop-btn {
   padding: 10px 24px;
   font-size: 1rem;
+}
+
+/* ── Multi-timer simple: lista de tarjetas ── */
+.timer-name-input {
+  flex: 1.2;
+  text-align: left;
+  font-size: 0.95rem;
+}
+#simpleTimersList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 20px 16px;
+}
+.simple-timer-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: var(--shadow);
+}
+.simple-timer-card.alarming {
+  border-color: #d946ef;
+  animation: alarmPulse 1s ease-in-out infinite;
+}
+.stc-inner {
+  flex: 1;
+  min-width: 0;
+}
+.stc-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.stc-label {
+  flex: 1;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stc-time {
+  font-size: 1.3rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  letter-spacing: .03em;
+  min-width: 4.5ch;
+  text-align: right;
+  flex-shrink: 0;
+}
+.simple-timer-card.alarming .stc-time {
+  color: #d946ef;
+}
+.stc-paused .stc-time {
+  opacity: 0.5;
+}
+.stc-progress-track {
+  width: 100%;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+  margin-top: 8px;
+}
+.stc-progress-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #d946ef, #a855f7);
+  transition: width .3s linear;
+}
+.stc-btn {
+  flex-shrink: 0;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  background: var(--surface);
+  color: var(--ink);
+}
+.stc-btn-stop {
+  background: #d946ef;
+  color: #fff;
+  border-color: #d946ef;
 }

@@ -8,7 +8,7 @@
   <title>PozApp</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/app.css?v=16" />
+  <link rel="stylesheet" href="css/app.css?v=19" />
   <script>
     // Aplica el tema antes de pintar para evitar parpadeo
     (function() {
@@ -93,7 +93,7 @@
     </button>
     <button class="home-btn recetas-btn" onclick="goTo('recetario')">
       <div class="icon-wrap">
-        <img src="img/icon-recetario.svg" class="feature-icon" alt="" />
+        <img src="img/icon-recetario.png" class="feature-icon" alt="" />
         <span class="btn-badge" id="homeRecetas"></span>
       </div>
       <span class="btn-label">Recetario</span>
@@ -316,19 +316,22 @@
   <div class="scroll-content">
     <!-- Selector de presets -->
     <div id="timerPresets" class="timer-presets">
-      <button class="timer-preset-btn" onclick="iniciarTimer('simple',60)">1 min</button>
-      <button class="timer-preset-btn" onclick="iniciarTimer('simple',300)">5 min</button>
-      <button class="timer-preset-btn" onclick="iniciarTimer('simple',600)">10 min</button>
-      <button class="timer-preset-btn" onclick="iniciarTimer('simple',1200)">20 min</button>
+      <button class="timer-preset-btn" onclick="iniciarTimerPreset(60)">1 min</button>
+      <button class="timer-preset-btn" onclick="iniciarTimerPreset(300)">5 min</button>
+      <button class="timer-preset-btn" onclick="iniciarTimerPreset(600)">10 min</button>
+      <button class="timer-preset-btn" onclick="iniciarTimerPreset(1200)">20 min</button>
       <button class="timer-preset-btn timer-preset-tabata" onclick="iniciarTimer('tabata')">Tabata</button>
       <button class="timer-preset-btn timer-preset-rehab" onclick="iniciarTimer('rehab')">Rehabilitación</button>
       <button class="timer-preset-btn timer-preset-pomodoro" onclick="abrirPomodoroConfig()">Pomodoro</button>
       <button class="timer-preset-btn timer-preset-comida" onclick="iniciarTimer('comida')">Comida</button>
       <div class="timer-custom-row">
-        <input class="compra-field timer-custom-input" id="timerCustomMin" type="number" min="1" max="999" placeholder="Minutos" inputmode="numeric" />
+        <input class="compra-field timer-name-input" id="timerCustomName" type="text" maxlength="20" placeholder="Nombre (opc.)" />
+        <input class="compra-field timer-custom-input" id="timerCustomMin" type="number" min="1" max="999" placeholder="Min" inputmode="numeric" />
         <button class="timer-preset-btn timer-preset-custom" onclick="iniciarTimerCustom()">Custom</button>
       </div>
     </div>
+    <!-- Lista de timers simples activos -->
+    <div id="simpleTimersList" style="display:none"></div>
     <!-- Submenú de configuración Pomodoro -->
     <div id="pomodoroConfig" class="pomo-config" style="display:none">
       <div class="pomo-config-title">Pomodoro</div>
@@ -484,7 +487,7 @@
 <div id="recetario" class="view">
   <div class="inner-header">
     <button class="back-btn" onclick="goTo('home')">←</button>
-    <img src="img/icon-recetario.svg" class="header-icon" alt="" />
+    <img src="img/icon-recetario.png" class="header-icon" alt="" />
     <span class="inner-title">Recetario</span>
     <span class="inner-badge" id="badgeRecetas" style="background:var(--recetas-dim);color:var(--recetas)"></span>
   </div>
@@ -538,6 +541,6 @@
 <div class="toast" id="toast"></div>
 <input type="file" id="fotoInput" accept="image/*" style="display:none" />
 
-<script src="js/app.js?v=27"></script>
+<script src="js/app.js?v=29"></script>
 </body>
 </html>
