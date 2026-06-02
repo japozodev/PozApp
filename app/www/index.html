@@ -8,7 +8,7 @@
   <title>PozApp</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/app.css?v=19" />
+  <link rel="stylesheet" href="css/app.css?v=20" />
   <script>
     // Aplica el tema antes de pintar para evitar parpadeo
     (function() {
@@ -321,7 +321,7 @@
       <button class="timer-preset-btn" onclick="iniciarTimerPreset(600)">10 min</button>
       <button class="timer-preset-btn" onclick="iniciarTimerPreset(1200)">20 min</button>
       <button class="timer-preset-btn timer-preset-tabata" onclick="iniciarTimer('tabata')">Tabata</button>
-      <button class="timer-preset-btn timer-preset-rehab" onclick="iniciarTimer('rehab')">Rehabilitación</button>
+      <button class="timer-preset-btn timer-preset-rehab" onclick="abrirIntervalosConfig()">Intervalos</button>
       <button class="timer-preset-btn timer-preset-pomodoro" onclick="abrirPomodoroConfig()">Pomodoro</button>
       <button class="timer-preset-btn timer-preset-comida" onclick="iniciarTimer('comida')">Comida</button>
       <div class="timer-custom-row">
@@ -346,6 +346,30 @@
       <div class="pomo-config-actions">
         <button class="timer-ctrl-btn timer-ctrl-restart" onclick="cerrarPomodoroConfig()">Cancelar</button>
         <button class="timer-ctrl-btn timer-ctrl-pomo-start" onclick="iniciarPomodoro()">Empezar</button>
+      </div>
+    </div>
+    <!-- Submenú de configuración Intervalos -->
+    <div id="intervalosConfig" class="pomo-config" style="display:none">
+      <div class="pomo-config-title">Intervalos</div>
+      <label class="pomo-config-field">
+        <span>Ejercicio (segundos)</span>
+        <input class="compra-field" id="intEjercicio" type="number" min="1" max="9999" placeholder="30" inputmode="numeric" />
+      </label>
+      <label class="pomo-config-field">
+        <span>Descanso (segundos)</span>
+        <input class="compra-field" id="intDescanso" type="number" min="1" max="9999" placeholder="30" inputmode="numeric" />
+      </label>
+      <label class="pomo-config-field">
+        <span>Rondas</span>
+        <input class="compra-field" id="intRondas" type="number" min="1" max="999" placeholder="10" inputmode="numeric" />
+      </label>
+      <label class="pomo-config-field">
+        <span>Super-descanso entre series (segundos)</span>
+        <input class="compra-field" id="intSuperDescanso" type="number" min="1" max="9999" placeholder="60" inputmode="numeric" />
+      </label>
+      <div class="pomo-config-actions">
+        <button class="timer-ctrl-btn timer-ctrl-restart" onclick="cerrarIntervalosConfig()">Cancelar</button>
+        <button class="timer-ctrl-btn timer-ctrl-pomo-start" onclick="iniciarIntervalos()">Empezar</button>
       </div>
     </div>
     <!-- Display del timer activo -->
@@ -541,6 +565,6 @@
 <div class="toast" id="toast"></div>
 <input type="file" id="fotoInput" accept="image/*" style="display:none" />
 
-<script src="js/app.js?v=29"></script>
+<script src="js/app.js?v=30"></script>
 </body>
 </html>

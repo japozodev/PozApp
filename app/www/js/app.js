@@ -1582,9 +1582,7 @@ function iniciarTimer(type, totalSecs, nombre) {
   }
 
   if (type === 'tabata') {
-    _timerConfig = { type: 'interval', isTabata: true, label: 'Tabata', rounds: 8, currentRound: 1, phase: 'countdown', workSecs: 20, restSecs: 10, totalSecs: COUNTDOWN_SECS, remaining: COUNTDOWN_SECS, endTime: Date.now() + COUNTDOWN_SECS * 1000 };
-  } else if (type === 'rehab') {
-    _timerConfig = { type: 'interval', label: 'Rehabilitación', rounds: 10, currentRound: 1, phase: 'countdown', workSecs: 30, restSecs: 30, totalSecs: COUNTDOWN_SECS, remaining: COUNTDOWN_SECS, endTime: Date.now() + COUNTDOWN_SECS * 1000 };
+    _timerConfig = { type: 'interval', isTabata: true, superDescansoSecs: 60, label: 'Tabata', rounds: 8, currentRound: 1, phase: 'countdown', workSecs: 20, restSecs: 10, totalSecs: COUNTDOWN_SECS, remaining: COUNTDOWN_SECS, endTime: Date.now() + COUNTDOWN_SECS * 1000 };
   } else if (type === 'comida') {
     _timerConfig = { type: 'stopwatch', label: 'Comida', elapsed: 0, startTime: Date.now(), beepFired: false };
   }
@@ -1627,6 +1625,45 @@ function iniciarPomodoro() {
   actualizarHomeBadges();
   wInput.value = '';
   rInput.value = '';
+}
+
+function abrirIntervalosConfig() {
+  document.getElementById('timerPresets').style.display = 'none';
+  document.getElementById('intervalosConfig').style.display = '';
+  document.getElementById('intEjercicio').focus();
+}
+
+function cerrarIntervalosConfig() {
+  document.getElementById('intervalosConfig').style.display = 'none';
+  document.getElementById('timerPresets').style.display = '';
+}
+
+function iniciarIntervalos() {
+  const ej  = parseInt(document.getElementById('intEjercicio').value);
+  const des = parseInt(document.getElementById('intDescanso').value);
+  const ron = parseInt(document.getElementById('intRondas').value);
+  const sup = parseInt(document.getElementById('intSuperDescanso').value);
+  if (!ej || ej < 1 || !des || des < 1 || !ron || ron < 1 || !sup || sup < 1) { toast('Introduce todos los valores'); return; }
+  try { [_sndBeep, _sndAlarm, _sndCountdown, _sndWorkEnd, _sndRestEnd, _sndDescanso].forEach(a => a.load()); } catch(e) {}
+  _timerConfig = {
+    type: 'interval',
+    label: 'Intervalos ' + ej + 's/' + des + 's ×' + ron,
+    rounds: ron, currentRound: 1,
+    phase: 'countdown',
+    workSecs: ej, restSecs: des,
+    superDescansoSecs: sup,
+    totalSecs: COUNTDOWN_SECS, remaining: COUNTDOWN_SECS,
+    endTime: Date.now() + COUNTDOWN_SECS * 1000
+  };
+  _timerActivo = true;
+  _timerPausado = false;
+  _requestWakeLock();
+  document.getElementById('intervalosConfig').style.display = 'none';
+  _mostrarTimerUI();
+  _playCountdown();
+  _startTick();
+  actualizarHomeBadges();
+  ['intEjercicio','intDescanso','intRondas','intSuperDescanso'].forEach(id => { document.getElementById(id).value = ''; });
 }
 
 function iniciarTimerCustom() {
@@ -1722,7 +1759,7 @@ function _renderTimer() {
     document.getElementById('timerPhase').className = 'timer-phase ' + (phaseClasses[c.phase] || '');
     const roundsTxt = isFinite(c.rounds) ? (' / ' + c.rounds) : '';
     document.getElementById('timerRound').textContent = c.phase === 'countdown' ? '' : c.phase === 'superrest' ? '' : 'Ronda ' + c.currentRound + roundsTxt;
-    const phaseSecs = c.phase === 'countdown' ? COUNTDOWN_SECS : c.phase === 'superrest' ? 60 : (c.phase === 'work' ? c.workSecs : c.restSecs);
+    const phaseSecs = c.phase === 'countdown' ? COUNTDOWN_SECS : c.phase === 'superrest' ? (c.superDescansoSecs || 60) : (c.phase === 'work' ? c.workSecs : c.restSecs);
     const pct = ((phaseSecs - c.remaining) / phaseSecs) * 100;
     document.getElementById('timerProgress').style.width = pct + '%';
     // Pomodoro: actualizar anillo circular
@@ -1741,7 +1778,7 @@ function _renderTimer() {
     } else {
       display.classList.remove('pomo-mode', 'pomo-work', 'pomo-rest', 'pomo-countdown', 'comida-mode', 'comida-sobremesa');
     }
-    if (badge) { badge.style.display = ''; badge.textContent = c.phase === 'countdown' ? 'Preparando...' : c.phase === 'superrest' ? 'Tabata Descanso' : c.label + ' R' + c.currentRound; }
+    if (badge) { badge.style.display = ''; badge.textContent = c.phase === 'countdown' ? 'Preparando...' : c.phase === 'superrest' ? 'Descanso serie' : c.label + ' R' + c.currentRound; }
   } else {
     document.getElementById('timerPhase').textContent = '';
     document.getElementById('timerPhase').className = 'timer-phase';
@@ -1814,13 +1851,12 @@ function _tick() {
       } else {
         // Fin de descanso normal
         if (c.currentRound >= c.rounds) {
-          if (c.isTabata) {
-            // Tabata: descanso 1 min entre series
+          if (c.superDescansoSecs != null) {
             _playDescanso();
             c.phase = 'superrest';
-            c.remaining = 60;
-            c.totalSecs = 60;
-            c.endTime = Date.now() + 60 * 1000;
+            c.remaining = c.superDescansoSecs;
+            c.totalSecs = c.superDescansoSecs;
+            c.endTime = Date.now() + c.superDescansoSecs * 1000;
           } else {
             _playAlarm();
             _timerFinish();
@@ -1935,6 +1971,8 @@ function backDesdeTimers() {
     }
   } else if (document.getElementById('pomodoroConfig').style.display !== 'none') {
     cerrarPomodoroConfig();
+  } else if (document.getElementById('intervalosConfig').style.display !== 'none') {
+    cerrarIntervalosConfig();
   } else {
     goTo('home');
   }
