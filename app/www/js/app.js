@@ -812,6 +812,17 @@ document.getElementById('nuevoItem').addEventListener('keydown', e => { if (e.ke
 (function() {
   const input = document.getElementById('nuevoItem');
   const box   = document.getElementById('compra-sugerencias');
+  let _blockGhostClick = false;
+
+  // Intercepta el "ghost click" que Android dispara tras el pointerdown sobre la sugerencia.
+  // Sin esto, el click cae sobre los botones de super que quedan debajo del dropdown.
+  document.addEventListener('click', function(e) {
+    if (_blockGhostClick) {
+      _blockGhostClick = false;
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  }, true);
 
   function ocultarSug() { box.style.display = 'none'; box.innerHTML = ''; }
 
@@ -831,6 +842,7 @@ document.getElementById('nuevoItem').addEventListener('keydown', e => { if (e.ke
     box.querySelectorAll('.sug-item').forEach(el => {
       el.addEventListener('pointerdown', async function(e) {
         e.preventDefault();
+        _blockGhostClick = true;
         const id = +this.dataset.id;
         input.value = '';
         ocultarSug();
