@@ -1479,7 +1479,7 @@ async function _initNative() {
     const p = await LocalNotifications.checkPermissions();
     if (p.display !== 'granted') await LocalNotifications.requestPermissions();
     await LocalNotifications.createChannel({
-      id: 'timer_alarm',
+      id: 'timer_alarm_v3',
       name: 'Alarma Timer',
       importance: 5,
       sound: 'alarm',
@@ -1505,7 +1505,7 @@ async function _scheduleTimerNotif(label, endMs, notifId = 1) {
       body: label + ' completado',
       schedule: { at: new Date(endMs), allowWhileIdle: true },
       sound: 'alarm',
-      channelId: 'timer_alarm',
+      channelId: 'timer_alarm_v3',
       smallIcon: 'ic_launcher'
     }]});
   } catch(e) {}
@@ -2028,6 +2028,7 @@ function _detenerSimpleTimer(id) {
 function _pararAlarmaSimple(id) {
   const idx = _timers.findIndex(t => t.id === id);
   if (idx === -1) return;
+  _cancelNotif(_timers[idx].id);
   _timers.splice(idx, 1);
   if (!_timers.some(t => t.alarming)) _stopAlarm();
   if (_timers.length === 0 && !_timerActivo) clearInterval(_timerInterval);
