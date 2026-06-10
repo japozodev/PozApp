@@ -201,7 +201,30 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px 20px 4px;
+  gap: 12px;
+  padding: 14px 20px 4px;
+}
+
+.home-titles { display: flex; flex-direction: column; gap: 1px; }
+
+.home-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.15;
+}
+
+.home-date {
+  font-size: .7rem;
+  color: var(--ink-soft);
+}
+
+.home-clock {
+  font-size: .92rem;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
 }
 
 .theme-toggle {
@@ -228,9 +251,9 @@ html, body {
 .theme-toggle svg { display: block; }
 
 .home-logo {
-  width: 72px;
-  height: 72px;
-  border-radius: 18px;
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
   cursor: pointer;
   box-shadow: 0 4px 16px rgba(0,0,0,.12);
   -webkit-tap-highlight-color: transparent;

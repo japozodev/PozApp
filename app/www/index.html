@@ -8,7 +8,7 @@
   <title>PozApp</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/app.css?v=20" />
+  <link rel="stylesheet" href="css/app.css?v=21" />
   <script>
     // Aplica el tema antes de pintar para evitar parpadeo
     (function() {
@@ -40,6 +40,11 @@
   </button>
   <div class="home-topbar">
     <img src="img/icon-192.png?v=2" alt="PozApp" class="home-logo" onclick="pozoTap()" onerror="this.style.display='none'" />
+    <div class="home-titles">
+      <span class="home-title">PozApp</span>
+      <span class="home-date" id="homeFecha"></span>
+      <span class="home-clock" id="homeClock"></span>
+    </div>
   </div>
   <div class="home-buttons">
     <button class="home-btn menu-btn" onclick="goTo('menu')">
@@ -565,6 +570,20 @@
 <div class="toast" id="toast"></div>
 <input type="file" id="fotoInput" accept="image/*" style="display:none" />
 
+<script>
+  // Fecha y hora en la cabecera del home
+  (function() {
+    var f = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+    var el = document.getElementById('homeFecha');
+    if (el) el.textContent = f.charAt(0).toUpperCase() + f.slice(1);
+    var reloj = document.getElementById('homeClock');
+    function tick() {
+      if (reloj) reloj.textContent = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    }
+    tick();
+    setInterval(tick, 1000);
+  })();
+</script>
 <script src="js/app.js?v=31"></script>
 </body>
 </html>
