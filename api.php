@@ -46,6 +46,7 @@ $TAREAS_FILE     = __DIR__ . '/data-tareas.json';
 $DATOS_FILE      = __DIR__ . '/data-datos.json';
 $CHECKLIST_FILE  = __DIR__ . '/data-checklist.json';
 $RECETARIO_FILE  = __DIR__ . '/data-recetario.json';
+$RESTAURANTES_FILE = __DIR__ . '/data-restaurantes.json';
 
 // Migracion: data.json -> data-compra.json (una sola vez)
 $OLD_COMPRA = __DIR__ . '/data.json';
@@ -98,6 +99,8 @@ if ($method === 'GET') {
         echo file_exists($CHECKLIST_FILE) ? file_get_contents($CHECKLIST_FILE) : json_encode(['items' => []]);
     } elseif ($action === 'recetario') {
         echo file_exists($RECETARIO_FILE) ? file_get_contents($RECETARIO_FILE) : json_encode(['items' => []]);
+    } elseif ($action === 'restaurantes') {
+        echo file_exists($RESTAURANTES_FILE) ? file_get_contents($RESTAURANTES_FILE) : json_encode(['items' => []]);
     } else {
         http_response_code(400);
         echo json_encode(['error' => 'Accion desconocida']);
@@ -126,6 +129,8 @@ if ($method === 'POST') {
         file_put_contents($CHECKLIST_FILE, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
     } elseif ($action === 'recetario') {
         file_put_contents($RECETARIO_FILE, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
+    } elseif ($action === 'restaurantes') {
+        file_put_contents($RESTAURANTES_FILE, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
     }
     echo json_encode(['ok' => true]);
     exit;

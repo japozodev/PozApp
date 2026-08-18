@@ -31,8 +31,9 @@
 | Pelis y series | Registro de películas/series con nota y plataforma |
 | Datos | Fichas personales cifradas con AES-256-GCM |
 | Recetario | Recetas con ingredientes y preparación |
+| Restaurantes | Sitios para comer (Merenderos/Restaurantes) con enlace a Google Maps |
 
-**Versión APK actual:** 1.7  
+**Versión APK actual:** 1.9  
 **Paquete Android:** `dev.japozo.app`  
 **Servidor:** `https://japozo.dev/app/` (Plesk)
 
@@ -143,6 +144,7 @@ Un único fichero `api.php`. La acción se pasa por query string: `?action=X`.
 | `datos` | Devuelve fichas cifradas | Guarda fichas cifradas |
 | `checklist` | Devuelve checklists | Guarda checklists |
 | `recetario` | Devuelve recetas | Guarda recetas |
+| `restaurantes` | Devuelve sitios para comer | Guarda sitios para comer |
 
 **Validaciones:**
 - Semana ISO: `^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$`
@@ -244,13 +246,29 @@ El payload descifrado contiene:
 }
 ```
 
+**data-restaurantes.json**
+```json
+{
+  "items": [
+    {
+      "id": 1,
+      "nombre": "Casa Pepe",
+      "url": "https://maps.app.goo.gl/...",
+      "zona": "Gijón",
+      "nota": "Recomendado por...",
+      "cat": "merendero|restaurante"
+    }
+  ]
+}
+```
+
 ---
 
 ## 5. Frontend — Secciones y funcionalidades
 
 ### 5.1 Home
 
-Grid 2×4 con botones de acceso a las 8 secciones. Cada botón tiene un badge dinámico que muestra información relevante de la sección.
+Grid 2×4 con botones de acceso a las 8 primeras secciones, más un 9º botón a ancho completo (Restaurantes). Cada botón tiene un badge dinámico que muestra información relevante de la sección.
 
 | Sección | Badge |
 |---|---|
@@ -260,6 +278,7 @@ Grid 2×4 con botones de acceso a las 8 secciones. Cada botón tiene un badge di
 | Checklist | N.º items pendientes (total categorías) |
 | Pelis | N.º total películas en lista |
 | Recetario | N.º recetas guardadas |
+| Restaurantes | N.º sitios guardados |
 
 **Funciones clave:**
 ```javascript
@@ -466,6 +485,22 @@ toggleReceta(i)       // Expande/contrae ingredientes y preparación
 renderRecetario()     // Renderiza lista con acordeón
 ```
 
+### 5.10 Restaurantes
+
+Directorio de sitios para comer con dos categorías independientes (Merenderos 🌳 · Restaurantes 🍽), pensado para guardar recomendaciones. Cada sitio guarda nombre, enlace de Google Maps, zona y nota. Tocar un sitio abre su ficha en la app de Google Maps.
+
+```javascript
+anyadirRestaurante(catId)   // Añade sitio: nombre + url + zona + nota
+abrirRestaurante(id)        // window.open del enlace (abre Google Maps)
+editarRestaurante(id)       // Edición inline
+guardarRestaurante(id)      // Confirma cambios
+borrarRestaurante(id)       // Elimina (confirm previo)
+renderRestCat(catId)        // Renderiza una categoría
+goToRestCat(catId)          // Navega a categoría y aplica share pendiente
+```
+
+**Compartir desde Google Maps:** la app está registrada como destino del menú Compartir de Android (`ACTION_SEND` text/plain). Al compartir un sitio desde Maps, `MainActivity.handleShareIntent()` entrega el texto al JS (`window.pozoReceiveShare`), que extrae nombre y URL, navega a la sección Restaurantes y muestra un banner para elegir categoría; al elegirla, el formulario queda prellenado y solo hay que pulsar Añadir.
+
 ---
 
 ## 6. Funcionalidades transversales
@@ -553,7 +588,7 @@ resizeFoto(file, max)       // Redimensiona imagen a max px → base64 JPEG 0.6
 
 ### 7.2 MainActivity.java
 
-En `onCreate()` realiza dos tareas:
+En `onCreate()` realiza tres tareas (y en `onNewIntent()` la tercera):
 
 1. **Exención de optimización de batería:** Lanza `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` si no está ya exento. Necesario para que los timers funcionen en segundo plano.
 
@@ -562,6 +597,8 @@ En `onCreate()` realiza dos tareas:
    - Crea `timer_alarm_v3` con `AudioAttributes.USAGE_ALARM` + `FLAG_AUDIBILITY_ENFORCED`
    - `setBypassDnd(true)` para modo No Molestar
    - Sonido: `res/raw/alarm.mp3`
+
+3. **Share target (sección Restaurantes):** `handleShareIntent()` procesa `ACTION_SEND` text/plain (compartir desde Google Maps). Combina `EXTRA_SUBJECT` + `EXTRA_TEXT` y lo entrega al WebView con `evaluateJavascript` llamando a `window.pozoReceiveShare(texto)`. En arranque en frío reintenta cada 400 ms (máx ~16 s) hasta que el JS devuelve `'ok'`. El `intent-filter` correspondiente está en `AndroidManifest.xml`.
 
 > **Nota importante sobre canales Android:** Los canales de notificación son inmutables una vez creados — Android ignora actualizaciones de sonido e importancia. Si en el futuro se necesita modificar el canal, hay que usar un nuevo ID (ej: `timer_alarm_v4`) y borrar el anterior en `MainActivity`.
 
