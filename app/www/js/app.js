@@ -148,10 +148,18 @@ let recetaEditando = -1;
 let recetaBackup = null;
 let recetaExpandida = -1;
 
+let restaurantes = { items: [] };
+let nextRestId = 1;
+let restEditando = -1;
+let restBackup = null;
+const REST_CATS = ['merendero', 'restaurante'];
+const REST_LABELS = { merendero: 'Merenderos', restaurante: 'Restaurantes' };
+const REST_VIEWS = { merendero: 'restMerendero', restaurante: 'restRestaurante' };
+
 // ── NAVEGACIÓN ──
 let vistaActual = 'home';
 
-const BTN_VIEW_MAP = { menu: '.menu-btn', compra: '.compra-btn', pelis: '.pelis-btn', tareas: '.tareas-btn', datos: '.datos-btn', timers: '.timer-btn', checklist: '.checklist-btn', recetario: '.recetas-btn' };
+const BTN_VIEW_MAP = { menu: '.menu-btn', compra: '.compra-btn', pelis: '.pelis-btn', tareas: '.tareas-btn', datos: '.datos-btn', timers: '.timer-btn', checklist: '.checklist-btn', recetario: '.recetas-btn', restaurantes: '.rest-btn' };
 
 function goTo(view) {
   if (vistaActual === 'datos' && view !== 'datos') {
@@ -277,7 +285,7 @@ pozoAudio.preload = 'auto';
 
 function pozoTap() {
   try { pozoAudio.currentTime = 0; pozoAudio.play(); } catch (e) {}
-  toast('PozApp v1.4');
+  toast('PozApp v1.9');
 }
 
 function toast(msg) {
@@ -589,6 +597,11 @@ function actualizarHomeBadges() {
   if (hr) {
     const nrec = recetario.items?.length || 0;
     hr.textContent = nrec > 0 ? `${nrec}` : '';
+  }
+  const hrest = document.getElementById('homeRestaurantes');
+  if (hrest) {
+    const nrest = restaurantes.items?.length || 0;
+    hrest.textContent = nrest > 0 ? `${nrest}` : '';
   }
 }
 
@@ -2236,13 +2249,256 @@ CHECKLIST_CATS.forEach(catId => {
 });
 
 (function initChecklistScrollGuard() {
-  ['#checklist', '#checklistCamping', '#checklistFinSemana', '#checklistVacaciones'].forEach(sel => {
+  ['#checklist', '#checklistCamping', '#checklistFinSemana', '#checklistVacaciones', '#restMerendero', '#restRestaurante'].forEach(sel => {
     const sc = document.querySelector(sel + ' .scroll-content');
     if (!sc) return;
     sc.addEventListener('touchstart', e => { scrollStartY = e.touches[0].clientY; wasScrolling = false; }, { passive: true });
     sc.addEventListener('touchmove', e => { if (scrollStartY !== null && Math.abs(e.touches[0].clientY - scrollStartY) > 10) wasScrolling = true; }, { passive: true });
   });
 })();
+
+// ── RESTAURANTES ──
+function restForCat(catId) {
+  return (restaurantes.items || []).filter(it => it.cat === catId);
+}
+
+async function cargarRestaurantes() {
+  try {
+    const r = await apiFetch(`${API}?action=restaurantes`);
+    const data = await r.json();
+    if (data && Array.isArray(data.items)) {
+      restaurantes = { items: data.items };
+      restaurantes.items.forEach(it => {
+        if (typeof it.id !== 'number') it.id = nextRestId++;
+        else if (it.id >= nextRestId) nextRestId = it.id + 1;
+      });
+    } else {
+      restaurantes = { items: [] };
+    }
+  } catch(e) { restaurantes = { items: [] }; }
+  renderRestaurantes();
+  actualizarHomeBadges();
+}
+
+async function guardarRestaurantesApi() {
+  await apiFetch(`${API}?action=restaurantes`, { method: 'POST', body: JSON.stringify(restaurantes) });
+}
+
+function renderRestaurantes() {
+  const total = (restaurantes.items || []).length;
+  const badgeMain = document.getElementById('badgeRestaurantes');
+  if (badgeMain) badgeMain.textContent = total > 0 ? `${total}` : '';
+
+  REST_CATS.forEach(c => {
+    const n = restForCat(c).length;
+    const cap = c.charAt(0).toUpperCase() + c.slice(1);
+    const el = document.getElementById('badge' + cap);
+    if (el) el.textContent = n > 0 ? `${n} sitio${n > 1 ? 's' : ''}` : '';
+  });
+
+  REST_CATS.forEach(renderRestCat);
+}
+
+function renderRestCat(catId) {
+  const items = restForCat(catId).slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
+
+  const badgeHdr = document.getElementById('badgeRestHdr_' + catId);
+  if (badgeHdr) badgeHdr.textContent = items.length > 0 ? `${items.length}` : '';
+
+  const list = document.getElementById('listaRest_' + catId);
+  if (!list) return;
+
+  if (items.length === 0) {
+    list.innerHTML = '<div class="empty-msg">Sin sitios todavía</div>';
+    return;
+  }
+
+  list.innerHTML = items.map(it => {
+    if (it.id === restEditando) {
+      return `<div class="item peli-editing" style="border-color:var(--rest)">
+        <div class="peli-edit-fields">
+          <input class="compra-field" data-restkey="nombre" value="${escHtml(it.nombre)}" placeholder="Nombre..." />
+          <input class="compra-field" data-restkey="url" value="${escHtml(it.url || '')}" placeholder="Enlace de Google Maps" />
+          <div class="peli-edit-row">
+            <input class="compra-field" data-restkey="zona" value="${escHtml(it.zona || '')}" placeholder="Zona" />
+            <input class="compra-field" data-restkey="nota" value="${escHtml(it.nota || '')}" placeholder="Nota" />
+          </div>
+          <div class="peli-edit-actions">
+            <button class="ficha-save-btn" style="background:var(--rest)" onclick="guardarRestaurante(${it.id})">Guardar</button>
+            <button class="ficha-cancel-btn" onclick="cancelarRestaurante()">Cancelar</button>
+          </div>
+        </div>
+      </div>`;
+    }
+    const badges = [
+      it.zona ? `<span class="item-plat">${escHtml(it.zona)}</span>` : '',
+      it.url ? '<span class="rest-maps-tag">Maps</span>' : ''
+    ].filter(Boolean).join(' ');
+    return `<div class="item peli-item rest-item" onclick="abrirRestaurante(${it.id})">
+      <div class="peli-top">
+        <span class="item-name">${escHtml(it.nombre)}</span>
+        <button class="ficha-edit-btn" onclick="event.stopPropagation();editarRestaurante(${it.id})">&#9998;</button>
+        <button class="ficha-del-btn" onclick="event.stopPropagation();borrarRestaurante(${it.id})">&#10005;</button>
+      </div>
+      ${badges ? `<div class="peli-badges">${badges}</div>` : ''}
+      ${it.nota ? `<div class="rest-nota">${escHtml(it.nota)}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function toggleRestForm(catId, show) {
+  const form = document.getElementById('restForm_' + catId);
+  const btn = document.getElementById('restFormBtn_' + catId);
+  if (!form) return;
+  const abrir = (typeof show === 'boolean') ? show : form.style.display === 'none';
+  form.style.display = abrir ? '' : 'none';
+  if (btn) btn.textContent = abrir ? '✕ Cancelar' : '+ Añadir sitio';
+  if (abrir) {
+    const n = document.getElementById('nuevoRestNombre_' + catId);
+    if (n) n.focus();
+  } else {
+    ['Nombre', 'Url', 'Zona', 'Nota'].forEach(k => {
+      const el = document.getElementById('nuevoRest' + k + '_' + catId);
+      if (el) el.value = '';
+    });
+  }
+}
+
+function abrirRestaurante(id) {
+  if (wasScrolling) { wasScrolling = false; return; }
+  if (restEditando >= 0) return;
+  const it = (restaurantes.items || []).find(x => x.id === id);
+  if (!it) return;
+  if (!it.url) { toast('Este sitio no tiene enlace guardado'); return; }
+  window.open(it.url, '_blank');
+}
+
+async function anyadirRestaurante(catId) {
+  const nInput = document.getElementById('nuevoRestNombre_' + catId);
+  const uInput = document.getElementById('nuevoRestUrl_' + catId);
+  const zInput = document.getElementById('nuevoRestZona_' + catId);
+  const tInput = document.getElementById('nuevoRestNota_' + catId);
+  const nombre = nInput.value.trim();
+  if (!nombre) { nInput.focus(); return; }
+
+  const lower = nombre.toLowerCase();
+  const dup = (restaurantes.items || []).find(it => it.cat === catId && it.nombre.toLowerCase() === lower);
+  if (dup) { toast(`"${dup.nombre}" ya está guardado`); return; }
+
+  restaurantes.items.push({
+    id: nextRestId++,
+    nombre,
+    url: uInput.value.trim(),
+    zona: zInput.value.trim(),
+    nota: tInput.value.trim(),
+    cat: catId
+  });
+  toggleRestForm(catId, false);
+
+  renderRestaurantes();
+  actualizarHomeBadges();
+  await guardarRestaurantesApi();
+  toast(`"${nombre}" guardado ✓`);
+}
+
+function editarRestaurante(id) {
+  const it = (restaurantes.items || []).find(x => x.id === id);
+  if (!it) return;
+  restBackup = JSON.parse(JSON.stringify(it));
+  restEditando = id;
+  renderRestaurantes();
+}
+
+async function guardarRestaurante(id) {
+  const it = (restaurantes.items || []).find(x => x.id === id);
+  const editCard = document.querySelector('.peli-editing [data-restkey]');
+  if (it && editCard) {
+    document.querySelectorAll('[data-restkey]').forEach(el => {
+      it[el.dataset.restkey] = el.value.trim();
+    });
+  }
+  restEditando = -1;
+  restBackup = null;
+  renderRestaurantes();
+  actualizarHomeBadges();
+  await guardarRestaurantesApi();
+}
+
+function cancelarRestaurante() {
+  if (restBackup !== null && restEditando >= 0) {
+    const idx = (restaurantes.items || []).findIndex(x => x.id === restEditando);
+    if (idx >= 0) restaurantes.items[idx] = restBackup;
+  }
+  restEditando = -1;
+  restBackup = null;
+  renderRestaurantes();
+}
+
+async function borrarRestaurante(id) {
+  const idx = (restaurantes.items || []).findIndex(x => x.id === id);
+  if (idx < 0) return;
+  const nombre = restaurantes.items[idx].nombre;
+  if (!confirm(`¿Borrar "${nombre}"?`)) return;
+  restaurantes.items.splice(idx, 1);
+  if (restEditando === id) { restEditando = -1; restBackup = null; }
+  renderRestaurantes();
+  actualizarHomeBadges();
+  await guardarRestaurantesApi();
+  toast(`"${nombre}" borrado`);
+}
+
+REST_CATS.forEach(catId => {
+  const input = document.getElementById('nuevoRestNombre_' + catId);
+  if (input) input.addEventListener('keydown', e => { if (e.key === 'Enter') anyadirRestaurante(catId); });
+});
+
+// ── SHARE DESDE GOOGLE MAPS (Android ACTION_SEND) ──
+let _sharePending = null;
+
+function renderShareBanner() {
+  const el = document.getElementById('shareBanner');
+  if (!el) return;
+  if (_sharePending) {
+    el.innerHTML = `<span class="share-banner-name">${escHtml(_sharePending.nombre || 'Sitio recibido')}</span><span class="share-banner-hint">Elige dónde guardarlo ↓</span>`;
+    el.style.display = '';
+  } else {
+    el.style.display = 'none';
+  }
+}
+
+function goToRestCat(catId) {
+  goTo(REST_VIEWS[catId]);
+  if (_sharePending) {
+    const p = _sharePending;
+    _sharePending = null;
+    renderShareBanner();
+    toggleRestForm(catId, true);
+    const nInput = document.getElementById('nuevoRestNombre_' + catId);
+    const uInput = document.getElementById('nuevoRestUrl_' + catId);
+    if (nInput) nInput.value = p.nombre || '';
+    if (uInput) uInput.value = p.url || '';
+    toast('Revisa los datos y pulsa Guardar');
+  }
+}
+
+// Llamada desde MainActivity.java cuando llega un ACTION_SEND (compartir de Google Maps).
+// Debe devolver 'ok' para que el lado nativo deje de reintentar.
+window.pozoReceiveShare = function(text) {
+  try {
+    const raw = String(text || '');
+    const m = raw.match(/https?:\/\/\S+/);
+    const url = m ? m[0] : '';
+    let nombre = raw.split('\n')
+      .map(s => s.trim())
+      .filter(s => s && !/https?:\/\//.test(s))[0] || '';
+    nombre = nombre.replace(/^(mira\s+|echa un vistazo a\s+|check out\s+)/i, '').replace(/[.:!,]+$/, '').trim();
+    if (!url && !nombre) { toast('No se pudo leer lo compartido'); return 'ok'; }
+    _sharePending = { nombre, url };
+    if (vistaActual !== 'restaurantes') goTo('restaurantes');
+    renderShareBanner();
+  } catch(e) {}
+  return 'ok';
+};
 
 // ── INIT ──
 document.body.style.overflow = 'hidden';
@@ -2258,7 +2514,8 @@ if (!APP_TOKEN) pedirToken();
     cargarPelis(),
     cargarTareas(),
     cargarChecklist(),
-    cargarRecetario()
+    cargarRecetario(),
+    cargarRestaurantes()
   ]);
   actualizarHomeBadges();
   startCompraPolling();

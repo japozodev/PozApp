@@ -7,8 +7,11 @@ import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
 import com.getcapacitor.BridgeActivity;
+import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
     @Override
@@ -18,6 +21,47 @@ public class MainActivity extends BridgeActivity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             createAlarmChannel();
         }
+        handleShareIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        handleShareIntent(intent);
+    }
+
+    // Texto compartido desde otra app (Google Maps → Compartir → PozApp).
+    // Se entrega al JS via window.pozoReceiveShare(texto).
+    private void handleShareIntent(Intent intent) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return;
+        if (intent.getType() == null || !intent.getType().startsWith("text/")) return;
+        String text = intent.getStringExtra(Intent.EXTRA_TEXT);
+        String subject = intent.getStringExtra(Intent.EXTRA_SUBJECT);
+        StringBuilder full = new StringBuilder();
+        if (subject != null && !subject.trim().isEmpty()) full.append(subject.trim()).append("\n");
+        if (text != null) full.append(text.trim());
+        String payload = full.toString().trim();
+        if (payload.isEmpty()) return;
+        // Evitar reentrega si Android recrea la Activity con el mismo intent
+        intent.removeExtra(Intent.EXTRA_TEXT);
+        intent.removeExtra(Intent.EXTRA_SUBJECT);
+        deliverShareToWeb(payload, 0);
+    }
+
+    // En arranque en frío el WebView tarda en cargar app.js: reintenta hasta que
+    // window.pozoReceiveShare exista y devuelva 'ok' (máx ~16s).
+    private void deliverShareToWeb(final String text, final int attempt) {
+        if (attempt > 40) return;
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            try {
+                String js = "window.pozoReceiveShare ? window.pozoReceiveShare(" + JSONObject.quote(text) + ") : null";
+                bridge.getWebView().evaluateJavascript(js, result -> {
+                    if (result == null || "null".equals(result)) deliverShareToWeb(text, attempt + 1);
+                });
+            } catch (Exception e) {
+                deliverShareToWeb(text, attempt + 1);
+            }
+        }, attempt == 0 ? 600 : 400);
     }
 
     private void requestBatteryOptimizationExemption() {

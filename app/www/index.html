@@ -8,7 +8,7 @@
   <title>PozApp</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/app.css?v=21" />
+  <link rel="stylesheet" href="css/app.css?v=23" />
   <script>
     // Aplica el tema antes de pintar para evitar parpadeo
     (function() {
@@ -102,6 +102,13 @@
         <span class="btn-badge" id="homeRecetas"></span>
       </div>
       <span class="btn-label">Recetario</span>
+    </button>
+    <button class="home-btn rest-btn" onclick="goTo('restaurantes')">
+      <div class="icon-wrap">
+        <img src="img/icon-restaurantes.png" class="feature-icon" alt="" onerror="this.outerHTML='<span class=\'feature-icon cat-icon-ph\'>&#127860;</span>'" />
+        <span class="btn-badge" id="homeRestaurantes"></span>
+      </div>
+      <span class="btn-label">Restaurantes</span>
     </button>
   </div>
 </div>
@@ -540,6 +547,85 @@
   </div>
 </div>
 
+<!-- RESTAURANTES -->
+<div id="restaurantes" class="view">
+  <div class="inner-header">
+    <button class="back-btn" onclick="goTo('home')">←</button>
+    <img src="img/icon-restaurantes.png" class="header-icon" alt="" onerror="this.outerHTML='<span class=\'header-icon-emoji\'>&#127860;</span>'" />
+    <span class="inner-title">Restaurantes</span>
+    <span class="inner-badge" id="badgeRestaurantes" style="background:var(--rest-dim);color:var(--rest)"></span>
+  </div>
+  <div class="scroll-content">
+    <div class="share-banner" id="shareBanner" style="display:none"></div>
+    <div class="super-buttons">
+      <button class="home-btn super-btn cat-merendero-btn" onclick="goToRestCat('merendero')">
+        <span class="feature-icon cat-icon-ph">&#127795;</span>
+        <span class="btn-text"><span class="btn-label">Merenderos</span><span class="btn-badge" id="badgeMerendero"></span></span>
+      </button>
+      <button class="home-btn super-btn cat-restaurante-btn" onclick="goToRestCat('restaurante')">
+        <span class="feature-icon cat-icon-ph">&#127869;</span>
+        <span class="btn-text"><span class="btn-label">Restaurantes</span><span class="btn-badge" id="badgeRestaurante"></span></span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- RESTAURANTES: MERENDEROS -->
+<div id="restMerendero" class="view">
+  <div class="inner-header">
+    <button class="back-btn" onclick="goTo('restaurantes')">←</button>
+    <span class="header-icon-emoji">&#127795;</span>
+    <span class="inner-title">Merenderos</span>
+    <span class="inner-badge" id="badgeRestHdr_merendero" style="background:var(--merendero-dim);color:var(--merendero)"></span>
+  </div>
+  <div class="scroll-content">
+    <div class="compra-add rest-add">
+      <button class="add-btn add-btn-full" style="background:var(--merendero)" id="restFormBtn_merendero" onclick="toggleRestForm('merendero')">+ Añadir sitio</button>
+      <div class="rest-form" id="restForm_merendero" style="display:none">
+        <input class="compra-field" id="nuevoRestNombre_merendero" type="text" placeholder="Nombre del sitio..." />
+        <input class="compra-field" id="nuevoRestUrl_merendero" type="url" placeholder="Enlace de Google Maps (opcional)" />
+        <div class="rest-add-row">
+          <input class="compra-field rest-field-zona" id="nuevoRestZona_merendero" type="text" placeholder="Zona" />
+          <input class="compra-field rest-field-nota" id="nuevoRestNota_merendero" type="text" placeholder="Nota (quién lo recomendó...)" />
+        </div>
+        <button class="add-btn add-btn-full" style="background:var(--merendero)" onclick="anyadirRestaurante('merendero')">Guardar</button>
+      </div>
+    </div>
+    <div class="compra-section">
+      <div class="section-label">Sitios · toca uno para abrirlo en Maps</div>
+      <div class="item-list" id="listaRest_merendero"><div class="empty-msg">Sin sitios todavía</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- RESTAURANTES: RESTAURANTES -->
+<div id="restRestaurante" class="view">
+  <div class="inner-header">
+    <button class="back-btn" onclick="goTo('restaurantes')">←</button>
+    <span class="header-icon-emoji">&#127869;</span>
+    <span class="inner-title">Restaurantes</span>
+    <span class="inner-badge" id="badgeRestHdr_restaurante" style="background:var(--rest-dim);color:var(--rest)"></span>
+  </div>
+  <div class="scroll-content">
+    <div class="compra-add rest-add">
+      <button class="add-btn add-btn-full" style="background:var(--rest)" id="restFormBtn_restaurante" onclick="toggleRestForm('restaurante')">+ Añadir sitio</button>
+      <div class="rest-form" id="restForm_restaurante" style="display:none">
+        <input class="compra-field" id="nuevoRestNombre_restaurante" type="text" placeholder="Nombre del sitio..." />
+        <input class="compra-field" id="nuevoRestUrl_restaurante" type="url" placeholder="Enlace de Google Maps (opcional)" />
+        <div class="rest-add-row">
+          <input class="compra-field rest-field-zona" id="nuevoRestZona_restaurante" type="text" placeholder="Zona" />
+          <input class="compra-field rest-field-nota" id="nuevoRestNota_restaurante" type="text" placeholder="Nota (quién lo recomendó...)" />
+        </div>
+        <button class="add-btn add-btn-full" style="background:var(--rest)" onclick="anyadirRestaurante('restaurante')">Guardar</button>
+      </div>
+    </div>
+    <div class="compra-section">
+      <div class="section-label">Sitios · toca uno para abrirlo en Maps</div>
+      <div class="item-list" id="listaRest_restaurante"><div class="empty-msg">Sin sitios todavía</div></div>
+    </div>
+  </div>
+</div>
+
 <!-- PIN OVERLAY -->
 <div class="pin-overlay" id="pinOverlay" style="display:none">
   <div class="pin-card">
@@ -584,6 +670,6 @@
     setInterval(tick, 1000);
   })();
 </script>
-<script src="js/app.js?v=31"></script>
+<script src="js/app.js?v=33"></script>
 </body>
 </html>

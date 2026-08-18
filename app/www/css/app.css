@@ -31,6 +31,11 @@ button, input, select, textarea { font-family: inherit; }
   --recetas:     #f97316;
   --recetas-dim: rgba(249,115,22,.12);
 
+  --rest:          #e11d48;
+  --rest-dim:      rgba(225,29,72,.12);
+  --merendero:     #059669;
+  --merendero-dim: rgba(5,150,105,.12);
+
   --camping:     #16a34a;
   --camping-dim: rgba(22,163,74,.12);
   --finsemana:     #f97316;
@@ -100,7 +105,7 @@ html, body {
   to   { opacity: 1; transform: translateY(0); }
 }
 
-.scroll-content { flex: 1; overflow-y: auto; }
+.scroll-content { flex: 1; overflow-y: auto; overflow-x: hidden; }
 
 /* ── SPLASH ── */
 
@@ -314,6 +319,16 @@ html, body {
 .home-btn:nth-child(6) { animation-delay: 600ms; }
 .home-btn:nth-child(7) { animation-delay: 720ms; }
 .home-btn:nth-child(8) { animation-delay: 840ms; }
+.home-btn:nth-child(9) { animation-delay: 960ms; }
+
+/* Botón Restaurantes: 9ª sección a ancho completo bajo el grid 2×4 */
+.home-btn.rest-btn {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
 
 .feature-icon { width: 44px; height: 44px; border-radius: 10px; }
 
@@ -323,7 +338,9 @@ html, body {
 .home-btn.super-btn,
 .home-btn.cat-camping-btn,
 .home-btn.cat-finsemana-btn,
-.home-btn.cat-vacaciones-btn {
+.home-btn.cat-vacaciones-btn,
+.home-btn.cat-merendero-btn,
+.home-btn.cat-restaurante-btn {
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
@@ -391,6 +408,7 @@ html, body {
 .pelis-btn .icon-wrap .btn-badge     { background: var(--pelis); }
 .datos-btn .icon-wrap .btn-badge     { background: var(--datos); }
 .recetas-btn .icon-wrap .btn-badge   { background: var(--recetas); }
+.rest-btn .icon-wrap .btn-badge      { background: var(--rest); }
 
 .home-btn.menu-btn       { border-top: 4px solid var(--accent); }
 .home-btn.compra-btn     { border-top: 4px solid var(--accent2); }
@@ -400,6 +418,7 @@ html, body {
 .home-btn.checklist-btn  { border-top: 4px solid var(--checklist); }
 .home-btn.timer-btn      { border-top: 4px solid #d946ef; }
 .home-btn.recetas-btn    { border-top: 4px solid var(--recetas); }
+.home-btn.rest-btn       { border-top: 4px solid var(--rest); }
 
 .menu-btn .btn-text .btn-badge       { background: var(--accent-dim); color: var(--accent); }
 .compra-btn .btn-text .btn-badge     { background: var(--accent2-dim); color: var(--accent2); }
@@ -749,10 +768,60 @@ html, body {
 .super-btn.cat-camping-btn   { border-top: 4px solid var(--camping); }
 .super-btn.cat-finsemana-btn { border-top: 4px solid var(--finsemana); }
 .super-btn.cat-vacaciones-btn{ border-top: 4px solid var(--vacaciones); }
+.super-btn.cat-merendero-btn   { border-top: 4px solid var(--merendero); }
+.super-btn.cat-restaurante-btn { border-top: 4px solid var(--rest); }
 
 .cat-camping-btn .btn-badge   { background: var(--camping-dim); color: var(--camping); }
 .cat-finsemana-btn .btn-badge { background: var(--finsemana-dim); color: var(--finsemana); }
 .cat-vacaciones-btn .btn-badge{ background: var(--vacaciones-dim); color: var(--vacaciones); }
+.cat-merendero-btn .btn-badge   { background: var(--merendero-dim); color: var(--merendero); }
+.cat-restaurante-btn .btn-badge { background: var(--rest-dim); color: var(--rest); }
+
+/* ── RESTAURANTES ── */
+.rest-add { flex-direction: column; align-items: stretch; }
+
+.rest-form { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.rest-form .compra-field { width: 100%; min-width: 0; }
+
+.rest-add-row { display: flex; gap: 8px; }
+.rest-add-row .compra-field { width: auto; }
+.rest-field-zona { flex: 1; min-width: 0; }
+.rest-field-nota { flex: 2; min-width: 0; }
+
+/* Inputs del form de edición inline: deben encoger, no desbordar */
+.peli-edit-row .compra-field { flex: 1; min-width: 0; }
+
+.rest-item { cursor: pointer; }
+
+.rest-nota {
+  font-size: .8rem;
+  color: var(--ink-soft);
+  line-height: 1.4;
+}
+
+.rest-maps-tag {
+  font-size: .68rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--rest-dim);
+  color: var(--rest);
+  white-space: nowrap;
+}
+
+.share-banner {
+  margin: 14px 16px 0;
+  padding: 12px 14px;
+  border: 1.5px solid var(--rest);
+  border-radius: var(--radius);
+  background: var(--rest-dim);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.share-banner-name { font-weight: 700; color: var(--ink); font-size: .95rem; }
+.share-banner-hint { font-size: .78rem; color: var(--rest); font-weight: 600; }
 
 .cat-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
 .cat-dot-camping   { background: var(--camping); }
