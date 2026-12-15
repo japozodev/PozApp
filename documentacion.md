@@ -48,7 +48,7 @@
 │                                 │
 │  ┌─────────────────────────┐    │
 │  │  HTML + CSS + JS vanilla│    │
-│  │  (APK/www/)             │    │
+│  │  (app/www/)             │    │
 │  └────────────┬────────────┘    │
 │               │ apiFetch()      │
 │  ┌────────────┴────────────┐    │
@@ -80,7 +80,7 @@
 ## 3. Estructura de ficheros
 
 ```
-menu/
+PozApp/
 ├── api.php                  # Backend único (todos los endpoints)
 ├── config.php               # TOKEN_HASH (no versionado)
 ├── config.example.php       # Plantilla de configuración
@@ -88,8 +88,7 @@ menu/
 ├── .gitignore               # Excluye config.php, data-*.json, semanas/
 ├── README.md
 ├── documentacion.md         # Este fichero
-├── PozApp.apk               # APK compilada (debug, firmada con debug.keystore)
-├── NEWICONS/                # Iconos fuente en alta resolución (no versionados)
+├── NEWICONS/                # Iconos fuente de las secciones en alta resolución
 ├── semanas/                 # menus-YYYY-Www.json (no versionados)
 ├── data-compra.json         # Lista de compra (no versionado)
 ├── data-pelis.json          # Películas/series (no versionado)
@@ -97,7 +96,8 @@ menu/
 ├── data-datos.json          # Fichas cifradas (no versionado)
 ├── data-checklist.json      # Checklists (no versionado)
 ├── data-recetario.json      # Recetas (no versionado)
-└── APK/                     # Submódulo git con el proyecto Android
+├── data-restaurantes.json   # Restaurantes (no versionado)
+└── app/                     # Proyecto Android (Capacitor)
     ├── capacitor.config.json
     ├── package.json
     ├── www/                 # Código fuente web (servido por WebView)
@@ -661,7 +661,9 @@ El fichero `node_modules/@capacitor/local-notifications/android/src/main/java/..
 ### 7.6 Compilación APK
 
 ```bash
-cd APK
+cd app
+npm install
+git checkout -- node_modules   # npm pisa el plugin parcheado (ver 7.3)
 
 # 1. Sincronizar assets web al proyecto Android
 npx cap sync android
@@ -713,6 +715,7 @@ data-tareas.json
 data-datos.json
 data-checklist.json
 data-recetario.json
+data-restaurantes.json
 semanas/            ← histórico de menús, no versionado
 ```
 
@@ -720,7 +723,7 @@ semanas/            ← histórico de menús, no versionado
 
 La APK se instala directamente (sideload). No está en Google Play.
 
-1. Transferir `PozApp.apk` al dispositivo
+1. Compilar la APK (ver 7.6) y pasarla al dispositivo
 2. Activar "Instalar apps de fuentes desconocidas" en ajustes
 3. Abrir el fichero APK e instalar
 4. En el primer arranque, conceder permisos de notificaciones y optimización de batería
